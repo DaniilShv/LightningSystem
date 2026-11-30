@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import sqlite3
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -113,6 +114,21 @@ def test_auto_mode_works_through_api(tmp_path: Path) -> None:
     assert room["sensor"]["status"] == "online"
     assert 0 < room["brightness"] < 100
     assert abs(room["sensor"]["lux"] - 300) <= 30
+
+
+def test_sensor_readings_are_stored_in_history(tmp_path: Path) -> None:
+    """Цикл опроса пишет каждый замер в SQLite: после остановки записи на месте."""
+    app = create_app(make_settings(tmp_path, fade_ms=0))
+    app.state.clock.set_time(datetime(2026, 11, 23, 23, 0).astimezone())
+    with TestClient(app, headers=KEY) as client:
+        assert client.get("/api/v1/health").status_code == 200
+        time.sleep(2.5)  # первый замер сразу, второй через секунду
+
+    with sqlite3.connect(tmp_path / "test.db") as connection:
+        count, sensor_ids = connection.execute("SELECT COUNT(*), COUNT(DISTINCT sensor_id) FROM measurements").fetchone()
+
+    assert count >= 2
+    assert sensor_ids == 3
 
 
 class BrokenService:

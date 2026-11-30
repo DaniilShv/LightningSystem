@@ -14,6 +14,8 @@ from lighting.runtime.config import Settings
 from lighting.service.lighting import LightingService
 from lighting.service.system import SystemService
 from lighting.storage import Database, Registry, load_registry
+from lighting.telemetry.energy import energy_loop
+from lighting.telemetry.history import SensorHistory
 from lighting.telemetry.sensors import sensor_loop
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
@@ -125,14 +127,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Для цикла опроса датчиков и эндпоинтов /sim/* (раздел «Стыки между зонами» в AGENTS.md).
         app.state.sensor_drivers = create_sensors(settings.runtime, database, registry, clock, lights)
         output_task = asyncio.create_task(output_loop(service, clock))
-        sensors_task = asyncio.create_task(sensor_loop(service, app.state.sensor_drivers))
+        sensors_task = asyncio.create_task(
+            sensor_loop(service, app.state.sensor_drivers, SensorHistory(database, clock))
+        )
+        energy_task = asyncio.create_task(energy_loop(database, power_meter, clock))
         log.info("Устройство запущено, режим %s", settings.runtime)
         try:
             yield
         finally:
-            sensors_task.cancel()
-            output_task.cancel()
-            for task in (sensors_task, output_task):
+            for task in (sensors_task, energy_task, output_task):
+                task.cancel()
+            for task in (sensors_task, energy_task, output_task):
                 try:
                     await task
                 except asyncio.CancelledError:
