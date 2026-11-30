@@ -364,6 +364,7 @@ function setTimeOfDay(h, m) {
 // Движок — эмуляция драйверов и логики устройства (см. docs/model.md)
 // =====================================================================
 let fadeMs = 600;
+let fadeLast = performance.now();
 let dirty = true;
 const events = [];
 
@@ -379,9 +380,10 @@ for (const r of ROOMS) {
   if (r.sensor) Object.assign(r.sensor, { lux: 0, cct: null, status: "online", fails: 0, override: null, fault: false, measured: null, lastReadAt: null });
 }
 for (const l of LAMPS) {
-  l.state = { brightness: 0, temp: 4000 };   // фактическое: догоняет уставку комнаты
+  l.state = { brightness: 0, temp: 4000 };    // фактическое: плавно догоняет уставку
+  l.target = { brightness: 0, temp: 4000 };   // уставка, пришедшая от комнаты
   l.duty = { relay: 0, warm: 0, cool: 0 };
-  l.tr = null;
+  l.blink = null;
   l.wh = 0;
 }
 
@@ -397,21 +399,26 @@ function targetDuty(l) {
   return d;
 }
 
-// Плавный переход: при включении реле замыкается сразу и свет нарастает,
-// при выключении сначала гаснет ШИМ, потом размыкается реле
-function startTransition(l, to = targetDuty(l), ms = fadeMs) {
-  const from = { ...l.duty };
-  if (to.relay === 1) { l.duty.relay = 1; from.relay = 1; }
-  l.tr = { from, to, t0: performance.now(), ms };
+// Плавный переход (docs/model.md): фактическая яркость и оттенок догоняют уставку
+// с постоянной скоростью, весь диапазон — за fadeMs. Ножки считаются из факта, не из уставки.
+function approachValue(actual, target, rate, seconds) {
+  const step = rate * seconds;
+  const delta = target - actual;
+  if (Math.abs(delta) <= step) return target;
+  return actual + Math.sign(delta) * step;
 }
 
-function stepTransitions(now) {
+function stepFades(now) {
+  const seconds = Math.max(0, (now - fadeLast) / 1000);
+  fadeLast = now;
+  const ramp = Math.max(1, fadeMs) / 1000;
+  const brightnessRate = 100 / ramp;            // 0 → 100 % за fadeMs
+  const kelvinRate = (K_MAX - K_MIN) / ramp;    // 2700 → 6500 K за fadeMs
   for (const l of LAMPS) {
-    if (!l.tr) continue;
-    const { from, to, t0, ms } = l.tr;
-    const k = ms > 0 ? clamp((now - t0) / ms, 0, 1) : 1;
-    for (const ch of ["warm", "cool"]) l.duty[ch] = from[ch] + (to[ch] - from[ch]) * k;
-    if (k >= 1) { l.duty.relay = to.relay; l.tr = null; }
+    l.state.brightness = approachValue(l.state.brightness, l.target.brightness, brightnessRate, seconds);
+    l.state.temp = approachValue(l.state.temp, l.target.temp, kelvinRate, seconds);
+    // При включении реле замыкается сразу, при выключении — когда яркость уже дошла до нуля.
+    l.duty = l.blink ?? targetDuty(l);
   }
 }
 
@@ -419,12 +426,11 @@ function stepTransitions(now) {
 // Режимы и уставки живут у комнаты, поэтому лампа просто принимает новую яркость и оттенок.
 function apply(l, changes) {
   const ch = { ...changes };
-  const s = l.state;
-  if ("brightness" in ch) ch.brightness = clamp(Math.round(ch.brightness), 0, 100);
-  if ("temp" in ch) ch.temp = clamp(Math.round(ch.temp), K_MIN, K_MAX);
-  Object.assign(s, ch);
+  if ("brightness" in ch) ch.brightness = clamp(ch.brightness, 0, 100);
+  if ("temp" in ch) ch.temp = clamp(ch.temp, K_MIN, K_MAX);
   clearTimeout(l.idTimer);
-  startTransition(l);
+  l.blink = null;
+  Object.assign(l.target, ch);
   dirty = true;
 }
 
@@ -480,8 +486,8 @@ function identify(l) {
   const lit = { relay: 1, warm: .5, cool: .5 }, dark = { relay: 0, warm: 0, cool: 0 };
   let i = 0;
   const tick = () => {
-    if (i < 6) { startTransition(l, i % 2 ? lit : dark, 60); i++; l.idTimer = setTimeout(tick, 220); }
-    else startTransition(l);
+    if (i < 6) { l.blink = i % 2 ? lit : dark; i++; l.idTimer = setTimeout(tick, 220); }
+    else { l.blink = null; dirty = true; }
   };
   log(`${l.name}: «Мигнуть» — ищем лампу`);
   tick();
@@ -554,6 +560,8 @@ function autoLoop() {
       continue;
     }
     const lux = r.sensor.lux, tgt = r.target_lux;
+    // Регулятор ждёт, пока лампы дойдут до уставки: иначе замер покажет не результат прошлого шага.
+    if (!lampsOf(r).every(l => Math.abs(l.state.brightness - r.brightness) < 0.01)) continue;
     const error = tgt - lux;
     if (Math.abs(error) <= tgt * 0.1) continue;   // мёртвая зона
     const step = clamp(0.5 * error / tgt * 100, -10, 10);
@@ -979,7 +987,7 @@ setInterval(energyLoop, 1000);
 setInterval(() => { dirty = true; }, 1000);   // часы
 
 (function frame(now) {
-  stepTransitions(now);
+  stepFades(now);
   renderFrame();
   if (dirty) { dirty = false; renderState(); }
   requestAnimationFrame(frame);
