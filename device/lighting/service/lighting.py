@@ -11,6 +11,7 @@ from lighting.domain import (
     SensorStatus,
     Site,
     apply_auto_brightness,
+    apply_circadian_color_temp,
     bind_lamp,
     bind_sensor,
     channels,
@@ -253,6 +254,20 @@ class LightingService:
             if room is not None and room.mode is Mode.AUTO and sensor.status is SensorStatus.OFFLINE:
                 self._save_room(on_sensor_lost(room))
             return sensor
+
+    # ---------- Циркадный режим ----------
+
+    def apply_circadian(self, color_temp_k: float) -> None:
+        """Применить оттенок по времени суток ко всем комнатам в циркадном режиме.
+
+        Вызывает циркадный цикл в runtime. Комнаты в ручном режиме оттенка не меняются (инвариант 9),
+        а в базу пишем только те, у которых оттенок действительно изменился.
+        """
+        with self._lock:
+            for room in list(self._rooms.values()):
+                updated = apply_circadian_color_temp(room, color_temp_k)
+                if updated != room:
+                    self._save_room(updated)
 
     # ---------- Цикл вывода ----------
 

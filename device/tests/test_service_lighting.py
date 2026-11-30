@@ -1,6 +1,6 @@
 import pytest
 
-from lighting.domain import Mode, SensorStatus, record_reading
+from lighting.domain import ColorMode, Mode, SensorStatus, record_reading
 from lighting.runtime.config import DEVICE_DIR
 from lighting.service.errors import NotFoundError, RuleViolation
 from lighting.service.lighting import LightingService
@@ -181,6 +181,56 @@ def test_changes_are_saved_to_database(service: LightingService, database: Datab
     assert database.load_lamps()[0].name == "Большая люстра"
     assert database.load_lamps()[0].room_id == room_id
     assert database.load_site().tariff_rub_per_kwh == 7.0
+
+
+
+# ---------- Циркадный режим ----------
+
+
+def test_circadian_changes_only_rooms_in_circadian_mode(service: LightingService) -> None:
+    circadian_id = living_room(service)
+    service.control(circadian_id, color_mode="circadian")
+    manual_id = service.create_room("Кухня").room.id
+    service.control(manual_id, color_temp_k=3500)
+
+    service.apply_circadian(2900)
+
+    assert service.get_room(circadian_id).room.color_temp_k == 2900
+    assert service.get_room(manual_id).room.color_temp_k == 3500
+
+
+def test_manual_color_temp_stops_circadian(service: LightingService) -> None:
+    room_id = living_room(service)
+    service.control(room_id, color_mode="circadian")
+    service.apply_circadian(2900)
+
+    service.control(room_id, color_temp_k=5000)
+    service.apply_circadian(3100)
+
+    room = service.get_room(room_id).room
+    assert room.color_mode is ColorMode.MANUAL
+    assert room.color_temp_k == 5000
+
+
+def test_circadian_works_with_light_off_and_is_saved(service: LightingService, database: Database) -> None:
+    room_id = living_room(service)
+    service.control(room_id, color_mode="circadian")
+
+    service.apply_circadian(6000)
+
+    assert service.get_room(room_id).room.brightness == 0
+    assert database.load_rooms()[0].color_temp_k == 6000
+
+
+def test_lamps_fade_to_circadian_color_temp(service: LightingService) -> None:
+    room_id = living_room(service)
+    service.control(room_id, color_mode="circadian")
+    service.power(room_id, on=True)
+
+    service.apply_circadian(3000)
+    run(service, 1)
+
+    assert all(lamp.lamp.color_temp_k == 3000 for lamp in service.get_room(room_id).lamps)
 
 
 def test_free_filter_and_rename(service: LightingService) -> None:
