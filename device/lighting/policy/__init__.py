@@ -4,5 +4,6 @@
 """
 
 from lighting.policy.auto import auto_brightness
+from lighting.policy.circadian import circadian_color_temp, color_temp_at
 
-__all__ = ["auto_brightness"]
+__all__ = ["auto_brightness", "circadian_color_temp", "color_temp_at"]
