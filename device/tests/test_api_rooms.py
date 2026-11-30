@@ -1,3 +1,4 @@
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -133,6 +134,10 @@ def test_delete_room_is_204_and_frees_lamps(client: TestClient) -> None:
 
 def test_sensor_binding_shows_offline_sensor_without_readings(client: TestClient) -> None:
     room_id = create_living_room(client)
+    # Датчики читает фоновый цикл, поэтому оффлайн наступает от обрыва: три сбоя подряд (инвариант 14).
+    client.app.state.sensor_drivers[1].break_wire()
+    for _ in range(3):
+        client.app.state.lighting_service.record_sensor_failure(1)
 
     room = client.put(f"/api/v1/rooms/{room_id}/sensor/1").json()
 
@@ -146,12 +151,21 @@ def test_lamps_and_sensors_registry(client: TestClient) -> None:
     lamps = client.get("/api/v1/lamps").json()
     free = client.get("/api/v1/lamps", params={"free": True}).json()
     renamed = client.patch("/api/v1/lamps/1", json={"name": "Люстра в зале"}).json()
+    # Датчики читает фоновый цикл опроса: ждём его первый замер.
+    deadline = time.monotonic() + 3
     sensors = client.get("/api/v1/sensors").json()
+    while sensors[0]["status"] != "online" and time.monotonic() < deadline:
+        time.sleep(0.05)
+        sensors = client.get("/api/v1/sensors").json()
 
     assert len(lamps) == 8 and len(free) == 6
     assert set(lamps[0]) == {"id", "name", "room_id", "brightness", "color_temp_k", "power_w"}
     assert renamed["name"] == "Люстра в зале"
-    assert sensors[0] == {"id": 1, "name": "Гостиная", "room_id": None, "status": "offline", "lux": None, "cct": None}
+    assert sensors[0]["id"] == 1
+    assert sensors[0]["name"] == "Гостиная"
+    assert sensors[0]["room_id"] is None
+    assert sensors[0]["status"] == "online"
+    assert sensors[0]["lux"] is not None
     assert client.patch("/api/v1/sensors/99", json={"name": "x"}).status_code == 404
 
 
