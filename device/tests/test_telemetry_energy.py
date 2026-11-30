@@ -63,26 +63,27 @@ def lamp(lamp_id: int, room_id: int | None) -> Lamp:
 def test_energy_is_power_times_seconds() -> None:
     moment = datetime(2026, 11, 30, 23, 0).astimezone()
 
-    records = energy_records({1: 10.0, 2: 24.0}, {1: 1, 2: 1}, seconds=10, moment=moment)
+    records = energy_records([lamp(1, 1), lamp(2, 1)], {1: 10.0, 2: 24.0}, seconds=10, moment=moment)
 
-    assert [(item.lamp_id, item.room_id, item.energy_wh) for item in records] == [
-        (1, 1, 0.0278),
-        (2, 1, 0.0667),
-    ]
+    assert [(item.lamp_id, item.room_id) for item in records] == [(1, 1), (2, 1)]
+    assert records[0].energy_wh == pytest.approx(10 * 10 / 3600)
+    assert records[1].energy_wh == pytest.approx(24 * 10 / 3600)
     assert all(item.time == moment for item in records)
 
 
 def test_off_lamps_are_skipped() -> None:
     moment = datetime(2026, 11, 30, 23, 0).astimezone()
 
-    assert energy_records({1: 0.0, 2: 5.0}, {1: 1, 2: None}, seconds=60, moment=moment) == [
-        EnergyRecord(time=moment, lamp_id=2, room_id=None, energy_wh=round(5.0 * 60 / 3600, 4))
-    ]
+    records = energy_records([lamp(1, 1), lamp(2, None)], {1: 0.0, 2: 5.0}, seconds=60, moment=moment)
+
+    assert len(records) == 1
+    assert (records[0].lamp_id, records[0].room_id) == (2, None)
+    assert records[0].energy_wh == pytest.approx(5 * 60 / 3600)
 
 
 def test_zero_interval_is_rejected() -> None:
     with pytest.raises(ValueError):
-        energy_records({1: 10.0}, {1: 1}, seconds=0, moment=datetime.now().astimezone())
+        energy_records([], {}, seconds=0, moment=datetime.now().astimezone())
 
 
 # ---------- Цикл ----------
