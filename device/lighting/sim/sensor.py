@@ -53,6 +53,7 @@ class VirtualSensor(SensorDriver):
         self._broken = False
         self._measured_lux: float | None = None
         self._last_read_at: datetime | None = None
+        self._daylight_override: float | None = None
 
     def break_wire(self) -> None:
         """Сымитировать обрыв: следующие чтения бросают ошибку, как настоящий smbus2."""
@@ -60,6 +61,15 @@ class VirtualSensor(SensorDriver):
 
     def repair(self) -> None:
         self._broken = False
+
+    def set_daylight(self, lux: float | None) -> None:
+        """Задать уличный свет вручную или вернуть суточную кривую (`None`).
+
+        Хук для эмуляции (`/sim/daylight`): на настоящей Pi погоду не задать.
+        """
+        if lux is not None and lux < 0:
+            raise ValueError(f"Уличный свет не может быть отрицательным, получено {lux}")
+        self._daylight_override = lux
 
     def read(self) -> SensorReading:
         if self._broken:
@@ -76,7 +86,7 @@ class VirtualSensor(SensorDriver):
     def _sources(self, now: datetime) -> list[tuple[float, int]]:
         """Вклады в освещённость: (lux, цветовая температура источника)."""
         sources: list[tuple[float, int]] = []
-        daylight = daylight_lux(now, self._window)
+        daylight = self._daylight(now)
         if daylight > 0:
             sources.append((daylight, DAY_CCT))
         for lamp in self._lamps:
@@ -85,6 +95,12 @@ class VirtualSensor(SensorDriver):
                 continue
             sources.append((lamp.lux, lamp_kelvin))
         return sources
+
+    def _daylight(self, now: datetime) -> float:
+        """Уличный свет, попавший в комнату: заданный вручную или по суточной кривой."""
+        if self._daylight_override is not None:
+            return self._daylight_override * self._window
+        return daylight_lux(now, self._window)
 
     def _with_inertia(self, lux: float, now: datetime) -> float:
         if self._measured_lux is None or self._last_read_at is None:
