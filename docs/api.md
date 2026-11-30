@@ -99,6 +99,20 @@ X-API-Key: <ключ из device/.env>
 | GET | `/sensors/{id}/readings?from&to&bucket=minute\|hour` | средние lux и CCT по интервалам |
 | GET | `/energy?from&to&bucket=hour\|day&room_id?` | энергия за период — для графика |
 
+Пример `GET /sensors/1/readings?from=2026-11-30T19:00:00%2B05:00&to=2026-11-30T21:00:00%2B05:00&bucket=hour`:
+
+```json
+{
+  "bucket": "hour",
+  "points": [
+    { "ts": "2026-11-30T19:00:00+05:00", "lux": 296.4, "cct": 3720 },
+    { "ts": "2026-11-30T20:00:00+05:00", "lux": 301.2, "cct": 3680 }
+  ]
+}
+```
+
+`points` содержит только интервалы, где были замеры; `cct` = `null`, если света было меньше 1 lux.
+
 Пример `GET /energy?from=2026-10-13T00:00:00%2B05:00&to=2026-10-20T00:00:00%2B05:00&bucket=day`:
 
 ```json
@@ -122,7 +136,19 @@ X-API-Key: <ключ из device/.env>
 | POST | `/sim/sensors/{id}/fault` | `{fault: true}` — «оборвать провод» датчика |
 | POST | `/sim/clock` | `{time: "19:30"}` — перемотать, `{speed: 600}` — ускорить, `{reset: true}` — текущее время |
 
-В режиме `hardware` эти пути отвечают `404`.
+`POST /sim/daylight` действует на все датчики сразу. `lux` — уличный свет (до окна комнаты), `null` возвращает суточную кривую.
+В `/sim/clock` поля необязательные: можно передать только `time`, только `speed` или `reset: true`. Время — ЧЧ:ММ в поясе устройства, `speed` больше нуля.
+
+Ответы:
+
+```json
+POST /sim/daylight {"lux": 0}            → {"daylight_lux": 0.0}
+POST /sim/sensors/1/fault {"fault": true} → {"sensor_id": 1, "fault": true}
+POST /sim/clock {"time": "19:30", "speed": 600}
+  → {"time": "2026-11-30T19:30:00.123+05:00", "speed": 600}
+```
+
+Датчика нет в реестре → `404`. В режиме `hardware` эти пути отвечают `404`.
 
 ## Позже
 
