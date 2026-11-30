@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from lighting.hal import Clock, SensorError
+from lighting.hal import Clock
 from lighting.runtime.config import Settings
 from lighting.runtime.main import create_app, output_loop
 
@@ -16,18 +16,6 @@ KEY = {"X-API-Key": "secret"}
 
 def make_settings(tmp_path: Path, runtime: str = "virtual", fade_ms: float = 600) -> Settings:
     return Settings(_env_file=None, runtime=runtime, api_key="secret", db_path=tmp_path / "test.db", fade_ms=fade_ms)
-
-
-def poll_sensors(app) -> None:
-    """То, что будет делать цикл опроса датчиков Максима: прочитать и передать замер в service."""
-    service = app.state.lighting_service
-    for sensor_id, driver in app.state.sensor_drivers.items():
-        try:
-            reading = driver.read()
-        except SensorError:
-            service.record_sensor_failure(sensor_id)
-        else:
-            service.record_sensor_reading(sensor_id, reading.lux, reading.cct)
 
 
 def test_output_loop_fades_lamps_in_running_app(tmp_path: Path) -> None:
@@ -73,13 +61,15 @@ def test_hardware_runtime_starts_without_i2c(tmp_path: Path, caplog: pytest.LogC
 
 def test_virtual_sensors_see_only_their_lamps(tmp_path: Path) -> None:
     app = create_app(make_settings(tmp_path, fade_ms=0))
+    # Ночь: уличного света нет, поэтому датчик видит только лампы.
+    app.state.clock.set_time(datetime(2026, 11, 23, 23, 0).astimezone())
     with TestClient(app, headers=KEY) as client:
-        app.state.clock.set_time(datetime(2026, 11, 23, 23, 0).astimezone())
         room_id = client.post("/api/v1/rooms", json={"name": "Кухня"}).json()["id"]
         # Лампу «Люстра» из гостиной привязываем к кухне: физически она осталась в гостиной.
         client.put(f"/api/v1/rooms/{room_id}/lamps/1")
         client.post(f"/api/v1/rooms/{room_id}/power", json={"on": True})
-        time.sleep(0.3)
+        # Ждём больше шага цикла опроса: за один полный замер инерция датчика успевает дойти до света лампы.
+        time.sleep(1.3)
 
         sensors = app.state.sensor_drivers
         living, kitchen = sensors[1].read().lux, sensors[2].read().lux
@@ -90,26 +80,34 @@ def test_virtual_sensors_see_only_their_lamps(tmp_path: Path) -> None:
 
 
 def test_auto_mode_works_through_api(tmp_path: Path) -> None:
-    """Вся цепочка: API → service → регулятор → цикл вывода → виртуальные лампы → виртуальный датчик."""
+    """Вся цепочка: цикл опроса датчиков → service → регулятор → цикл вывода → лампы → датчик."""
     app = create_app(make_settings(tmp_path, fade_ms=0))
+    # Ночь: уличного света нет, освещённость даёт только лампа.
+    app.state.clock.set_time(datetime(2026, 11, 23, 23, 0).astimezone())
     with TestClient(app, headers=KEY) as client:
-        clock = app.state.clock
-        clock.set_time(datetime(2026, 11, 23, 23, 0).astimezone())
-        # Ускоряем время ×10: замер раз в 0,1 с реального времени = раз в секунду по часам устройства.
-        clock.set_speed(10)
         room_id = client.post("/api/v1/rooms", json={"name": "Гостиная", "target_lux": 300}).json()["id"]
         for lamp_id in (1, 2, 3):
             client.put(f"/api/v1/rooms/{room_id}/lamps/{lamp_id}")
         client.put(f"/api/v1/rooms/{room_id}/sensor/1")
 
-        assert client.patch(f"/api/v1/rooms/{room_id}/control", json={"mode": "auto"}).status_code == 409
-        poll_sensors(app)
-        assert client.patch(f"/api/v1/rooms/{room_id}/control", json={"mode": "auto"}).status_code == 200
-
-        for _ in range(30):
-            time.sleep(0.1)
-            poll_sensors(app)
+        # Датчик читает цикл опроса, вручную его не трогаем: ждём статус «онлайн».
+        deadline = time.monotonic() + 3
         room = client.get(f"/api/v1/rooms/{room_id}").json()
+        while room["sensor"]["status"] != "online" and time.monotonic() < deadline:
+            time.sleep(0.05)
+            room = client.get(f"/api/v1/rooms/{room_id}").json()
+        assert room["sensor"]["status"] == "online"
+
+        # 40 % дают около 80 lux при цели 300: регулятору есть куда поднимать уставку.
+        response = client.patch(f"/api/v1/rooms/{room_id}/control", json={"brightness": 40, "mode": "auto"})
+        assert response.status_code == 200
+
+        # Дальше всё делает фоновый цикл: ждём, пока lux подойдёт к цели.
+        deadline = time.monotonic() + 10
+        room = client.get(f"/api/v1/rooms/{room_id}").json()
+        while abs(room["sensor"]["lux"] - 300) > 30 and time.monotonic() < deadline:
+            time.sleep(0.1)
+            room = client.get(f"/api/v1/rooms/{room_id}").json()
 
     assert room["mode"] == "auto"
     assert room["sensor"]["status"] == "online"
