@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from lighting import __version__, api
+from lighting.api import sim
 from lighting.api.errors import register_error_handlers
 from lighting.hal import Clock, LightDriver, PowerMeter, SensorDriver
 from lighting.runtime.config import Settings
@@ -155,6 +156,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     register_error_handlers(app)
     app.include_router(api.router)
+    # /sim/* — ручки виртуального железа, в режиме hardware их нет вовсе.
+    if settings.runtime == "virtual":
+        app.include_router(sim.router)
     return app
 
 
