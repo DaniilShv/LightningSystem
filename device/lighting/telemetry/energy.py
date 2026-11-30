@@ -7,9 +7,11 @@
 
 import asyncio
 import logging
+from collections.abc import Sequence
 from datetime import datetime
 
-from lighting.domain import EnergyRecord
+from lighting.domain import EnergyRecord, Lamp
+from lighting.domain.rules import energy_record
 from lighting.hal import Clock, PowerMeter
 from lighting.storage import Database
 
@@ -19,28 +21,25 @@ log = logging.getLogger(__name__)
 
 
 def energy_records(
+    lamps: Sequence[Lamp],
     power_by_lamp_w: dict[int, float],
-    room_by_lamp: dict[int, int | None],
     seconds: float,
     moment: datetime,
 ) -> list[EnergyRecord]:
-    """Энергия каждой горящей лампы за интервал: Вт·ч = Вт · с / 3600.
+    """Энергия каждой горящей лампы за интервал `seconds` по правилу `energy_record`.
 
     Лампы с нулевой мощностью не пишем: строки без энергии только засоряют историю.
     """
     if seconds <= 0:
         raise ValueError(f"Интервал учёта энергии должен быть больше нуля, получено {seconds}")
 
-    return [
-        EnergyRecord(
-            time=moment,
-            lamp_id=lamp_id,
-            room_id=room_by_lamp.get(lamp_id),
-            energy_wh=round(power_w * seconds / 3600, 4),
-        )
-        for lamp_id, power_w in sorted(power_by_lamp_w.items())
-        if power_w > 0
-    ]
+    records: list[EnergyRecord] = []
+    for lamp in lamps:
+        power_w = power_by_lamp_w.get(lamp.id, 0.0)
+        if power_w <= 0:
+            continue
+        records.append(energy_record(lamp, power_w, seconds, moment))
+    return records
 
 
 async def energy_loop(
@@ -60,14 +59,9 @@ async def energy_loop(
             # Часы перемотали назад — интервал не накопился.
             continue
         try:
-            records = energy_records(power_meter.power_by_lamp_w(), _room_by_lamp(database), seconds, moment)
+            records = energy_records(database.load_lamps(), power_meter.power_by_lamp_w(), seconds, moment)
             if records:
                 database.add_energy(records)
         except Exception:
             # Цикл не должен падать: ошибка в лог, работа продолжается.
             log.exception("Ошибка учёта энергии")
-
-
-def _room_by_lamp(database: Database) -> dict[int, int | None]:
-    """Комната каждой лампы на момент замера (инвариант 12): снимок при записи, не при чтении."""
-    return {lamp.id: lamp.room_id for lamp in database.load_lamps()}
