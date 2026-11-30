@@ -1,13 +1,19 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
-from lighting.domain import ColorMode, Mode, SensorStatus, record_reading
+from lighting.domain import ColorMode, EnergyRecord, Measurement, Mode, SensorStatus, record_reading
 from lighting.runtime.config import DEVICE_DIR
 from lighting.service.errors import NotFoundError, RuleViolation
 from lighting.service.lighting import LightingService
-from lighting.sim import VirtualLight, VirtualPowerMeter
+from lighting.sim import VirtualClock, VirtualLight, VirtualPowerMeter
 from lighting.storage import Database, load_registry
 
 REGISTRY = load_registry(DEVICE_DIR / "device.toml")
+# Устройство живёт в +05:00, клиент в тестах истории присылает время в +03:00.
+DEVICE_TZ = timezone(timedelta(hours=5))
+CLIENT_TZ = timezone(timedelta(hours=3))
+CLOCK = VirtualClock(source=lambda: datetime(2026, 11, 30, 12, 0, tzinfo=DEVICE_TZ))
 
 
 @pytest.fixture
@@ -24,7 +30,7 @@ def database() -> Database:
 
 @pytest.fixture
 def service(database: Database, lights: dict[int, VirtualLight]) -> LightingService:
-    return LightingService(database, lights, VirtualPowerMeter(lights), fade_ms=600)
+    return LightingService(database, lights, VirtualPowerMeter(lights), CLOCK, fade_ms=600)
 
 
 def run(service: LightingService, seconds: float) -> None:
@@ -184,6 +190,61 @@ def test_changes_are_saved_to_database(service: LightingService, database: Datab
 
 
 
+
+# ---------- История и энергия ----------
+
+
+def device_time(hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 11, 30, hour, minute, tzinfo=DEVICE_TZ)
+
+
+def test_history_buckets_in_device_timezone(service: LightingService, database: Database) -> None:
+    database.add_measurement(Measurement(time=device_time(10, 30), sensor_id=1, room_id=None, lux=200.0, cct=4000))
+    database.add_energy([EnergyRecord(time=device_time(10, 30), lamp_id=1, room_id=None, energy_wh=5.0)])
+    # 08:00–09:00 по +03:00 — это 10:00–11:00 по часам устройства.
+    since = datetime(2026, 11, 30, 8, 0, tzinfo=CLIENT_TZ)
+    until = datetime(2026, 11, 30, 9, 0, tzinfo=CLIENT_TZ)
+
+    points = service.sensor_history(1, since, until, "hour")
+    report = service.energy_report(since, until, "hour")
+
+    assert [(point.ts, point.ts.utcoffset()) for point in points] == [(device_time(10), timedelta(hours=5))]
+    assert report.points[0].ts.utcoffset() == timedelta(hours=5)
+
+
+@pytest.mark.parametrize(
+    "since, until",
+    [
+        (device_time(11), device_time(10)),
+        (device_time(10), device_time(10)),
+        (datetime(2026, 11, 30, 10), device_time(11)),
+    ],
+    ids=["from-after-to", "empty-period", "no-timezone"],
+)
+def test_bad_period_is_rejected(service: LightingService, since: datetime, until: datetime) -> None:
+    with pytest.raises(ValueError):
+        service.sensor_history(1, since, until, "hour")
+    with pytest.raises(ValueError):
+        service.energy_report(since, until, "day")
+
+
+def test_history_of_unknown_sensor_or_room_is_not_found(service: LightingService) -> None:
+    with pytest.raises(NotFoundError):
+        service.sensor_history(99, device_time(10), device_time(11), "hour")
+    with pytest.raises(NotFoundError):
+        service.energy_report(device_time(10), device_time(11), "day", room_id=99)
+
+
+def test_energy_uses_site_tariff(service: LightingService, database: Database) -> None:
+    database.add_energy([EnergyRecord(time=device_time(10, 30), lamp_id=1, room_id=None, energy_wh=1000.0)])
+    service.update_site(tariff_rub_per_kwh=7.0)
+
+    report = service.energy_report(device_time(0), device_time(23), "day")
+
+    assert report.total_kwh == 1.0
+    assert report.total_cost_rub == 7.0
+
+
 # ---------- Циркадный режим ----------
 
 
@@ -245,7 +306,7 @@ def test_first_tick_outputs_state_to_all_lamps(
 ) -> None:
     for light in lights.values():
         light.set_output(relay=True, warm=1.0, cool=0.0)
-    service = LightingService(database, lights, VirtualPowerMeter(lights))
+    service = LightingService(database, lights, VirtualPowerMeter(lights), CLOCK)
 
     service.tick(0.03)
 

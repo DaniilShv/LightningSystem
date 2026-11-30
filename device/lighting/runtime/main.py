@@ -123,7 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.info("База пустая: реестры ламп и датчиков заполнены из %s", settings.registry_path.name)
 
         lights, power_meter = create_lights(settings.runtime, database, registry)
-        service = LightingService(database, lights, power_meter, settings.fade_ms)
+        service = LightingService(database, lights, power_meter, clock, settings.fade_ms)
         app.state.lighting_service = service
         # Для цикла опроса датчиков и эндпоинтов /sim/* (раздел «Стыки между зонами» в AGENTS.md).
         app.state.sensor_drivers = create_sensors(settings.runtime, database, registry, clock, lights)

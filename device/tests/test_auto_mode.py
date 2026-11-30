@@ -45,7 +45,9 @@ class Apartment:
         self.lights = {lamp.id: VirtualLight(lamp.max_power_w, REGISTRY.lux_at_full[lamp.id]) for lamp in REGISTRY.lamps}
         database = Database(":memory:")
         database.seed(REGISTRY)
-        self.service = LightingService(database, self.lights, VirtualPowerMeter(self.lights), fade_ms=fade_ms)
+        self.service = LightingService(
+            database, self.lights, VirtualPowerMeter(self.lights), self.clock, fade_ms=fade_ms
+        )
         self.sensors: dict[int, VirtualSensor] = {}
         self.room_ids: dict[str, int] = {}
         for name, (lamp_ids, sensor_id, target) in ROOMS.items():

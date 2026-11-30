@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from lighting.api import registry, rooms, site, system
+from lighting.api import history, registry, rooms, site, system
 from lighting.api.deps import require_api_key
 from lighting.api.dto import ErrorOut
 
@@ -14,6 +14,7 @@ protected.include_router(system.router)
 protected.include_router(site.router)
 protected.include_router(rooms.router)
 protected.include_router(registry.router)
+protected.include_router(history.router)
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(system.public_router)
