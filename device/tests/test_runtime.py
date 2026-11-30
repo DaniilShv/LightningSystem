@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from lighting.hal import Clock
 from lighting.runtime.config import Settings
-from lighting.runtime.main import create_app, output_loop
+from lighting.runtime.main import circadian_loop, create_app, output_loop
 
 KEY = {"X-API-Key": "secret"}
 
@@ -141,12 +141,54 @@ class BrokenService:
 
 
 class StepClock(Clock):
+    """Часы, которые идут на 30 мс за каждое обращение."""
+
     def __init__(self) -> None:
         self.moment = datetime(2026, 11, 23, 20, 0).astimezone()
 
     def now(self) -> datetime:
         self.moment += timedelta(milliseconds=30)
         return self.moment
+
+
+async def _run_circadian_briefly(service, clock, period_s: float = 0.01) -> None:
+    """Прокрутить циркадный цикл пару раз, не дожидаясь минуты."""
+    task = asyncio.create_task(circadian_loop(service, clock, period_s=period_s))
+    await asyncio.sleep(0.05)
+    task.cancel()
+
+
+class BrokenCircadianService:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def get_site(self):
+        self.calls += 1
+        raise RuntimeError("сбой")
+
+
+def test_circadian_loop_sets_shade_from_the_curve(tmp_path: Path) -> None:
+    """В 13:00 кривая объекта даёт 6000 K; комнату в ручном режиме не трогаем."""
+    app = create_app(make_settings(tmp_path, fade_ms=0))
+    app.state.clock.set_time(datetime(2026, 11, 23, 13, 0).astimezone())
+    with TestClient(app, headers=KEY) as client:
+        circadian_room = client.post("/api/v1/rooms", json={"name": "Гостиная"}).json()["id"]
+        manual_room = client.post("/api/v1/rooms", json={"name": "Кухня"}).json()["id"]
+        client.patch(f"/api/v1/rooms/{circadian_room}/control", json={"color_mode": "circadian"})
+        client.patch(f"/api/v1/rooms/{manual_room}/control", json={"color_temp_k": 2700})
+
+        asyncio.run(_run_circadian_briefly(app.state.lighting_service, app.state.clock))
+
+        assert client.get(f"/api/v1/rooms/{circadian_room}").json()["color_temp_k"] == 6000
+        assert client.get(f"/api/v1/rooms/{manual_room}").json()["color_temp_k"] == 2700
+
+
+def test_circadian_loop_survives_errors() -> None:
+    service = BrokenCircadianService()
+
+    asyncio.run(_run_circadian_briefly(service, StepClock()))
+
+    assert service.calls > 1
 
 
 def test_output_loop_survives_errors() -> None:

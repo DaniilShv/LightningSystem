@@ -11,6 +11,7 @@ from lighting import __version__, api
 from lighting.api import sim
 from lighting.api.errors import register_error_handlers
 from lighting.hal import Clock, LightDriver, PowerMeter, SensorDriver
+from lighting.policy.circadian import color_temp_at
 from lighting.runtime.config import Settings
 from lighting.service.lighting import LightingService
 from lighting.service.system import SystemService
@@ -23,6 +24,8 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(m
 log = logging.getLogger(__name__)
 
 OUTPUT_PERIOD_S = 0.03
+# Оттенок по времени суток меняется плавно: раза в минуту достаточно (docs/architecture.md).
+CIRCADIAN_PERIOD_S = 60.0
 DEFAULT_LUX_AT_FULL = 300.0
 DEFAULT_WINDOW = 1.0
 SENSOR_NOISE = 0.02  # шум показаний виртуального датчика ±2 % (docs/model.md)
@@ -106,6 +109,25 @@ async def output_loop(service: LightingService, clock: Clock) -> None:
         last = now
 
 
+async def circadian_loop(
+    service: LightingService, clock: Clock, period_s: float = CIRCADIAN_PERIOD_S
+) -> None:
+    """Раз в минуту пересчитывать оттенок комнат в циркадном режиме (docs/model.md).
+
+    Оттенок считает `policy/circadian.py` по кривой объекта, применяет `service`
+    (состояние меняет только он). Первый пересчёт — сразу при запуске, чтобы после
+    перезапуска свет не остался с вечерним оттенком до первой минуты.
+    """
+    while True:
+        try:
+            curve = service.get_site().circadian_curve
+            service.apply_circadian(color_temp_at(curve, clock.now()))
+        except Exception:
+            # Цикл не должен падать: ошибка в лог, работа продолжается.
+            log.exception("Ошибка циркадного режима")
+        await asyncio.sleep(period_s)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     clock = create_clock(settings.runtime)
@@ -127,18 +149,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.lighting_service = service
         # Для цикла опроса датчиков и эндпоинтов /sim/* (раздел «Стыки между зонами» в AGENTS.md).
         app.state.sensor_drivers = create_sensors(settings.runtime, database, registry, clock, lights)
-        output_task = asyncio.create_task(output_loop(service, clock))
-        sensors_task = asyncio.create_task(
-            sensor_loop(service, app.state.sensor_drivers, SensorHistory(database, clock))
-        )
-        energy_task = asyncio.create_task(energy_loop(database, power_meter, clock))
+        tasks = [
+            asyncio.create_task(output_loop(service, clock)),
+            asyncio.create_task(sensor_loop(service, app.state.sensor_drivers, SensorHistory(database, clock))),
+            asyncio.create_task(energy_loop(database, power_meter, clock)),
+            asyncio.create_task(circadian_loop(service, clock)),
+        ]
         log.info("Устройство запущено, режим %s", settings.runtime)
         try:
             yield
         finally:
-            for task in (sensors_task, energy_task, output_task):
+            for task in tasks:
                 task.cancel()
-            for task in (sensors_task, energy_task, output_task):
+            for task in tasks:
                 try:
                     await task
                 except asyncio.CancelledError:
