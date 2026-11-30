@@ -1,6 +1,6 @@
 """Тесты агрегации истории для API: интервалы, средние, энергия и стоимость."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -153,3 +153,52 @@ def test_energy_day_bucket_and_room_filter() -> None:
 def test_unknown_energy_bucket_is_rejected() -> None:
     with pytest.raises(ValueError):
         energy_report(StubDatabase(), 6.0, at(10), at(11), bucket="minute")
+
+
+# ---------- Часовой пояс ----------
+
+
+DEVICE_TZ = timezone(timedelta(hours=5))
+
+
+def test_energy_is_grouped_in_device_timezone() -> None:
+    """В базе время в UTC: 18:00Z — это ещё 30 ноября, а 20:30Z — уже 1 декабря в +05:00."""
+    database = StubDatabase(
+        energy=[
+            record(datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc), room_id=1, energy_wh=60.0),
+            record(datetime(2026, 11, 30, 20, 30, tzinfo=timezone.utc), room_id=1, energy_wh=60.0),
+        ],
+        rooms=[Room(id=1, name="Гостиная")],
+    )
+
+    report = energy_report(
+        database,
+        6.0,
+        since=datetime(2026, 11, 30, 0, 0, tzinfo=DEVICE_TZ),
+        until=datetime(2026, 12, 2, 0, 0, tzinfo=DEVICE_TZ),
+        bucket="day",
+    )
+
+    assert [point.ts for point in report.points] == [
+        datetime(2026, 11, 30, 0, 0, tzinfo=DEVICE_TZ),
+        datetime(2026, 12, 1, 0, 0, tzinfo=DEVICE_TZ),
+    ]
+
+
+def test_readings_are_grouped_in_device_timezone() -> None:
+    database = StubDatabase(measurements=[measurement(datetime(2026, 11, 30, 19, 10, tzinfo=timezone.utc), 100.0, 3000)])
+
+    points = sensor_history(
+        database,
+        sensor_id=1,
+        since=datetime(2026, 11, 30, 0, 0, tzinfo=DEVICE_TZ),
+        until=datetime(2026, 12, 2, 0, 0, tzinfo=DEVICE_TZ),
+        bucket="hour",
+    )
+
+    assert points[0].ts == datetime(2026, 12, 1, 0, 0, tzinfo=DEVICE_TZ)
+
+
+def test_period_without_timezone_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        sensor_history(StubDatabase(), 1, datetime(2026, 11, 30, 10), datetime(2026, 11, 30, 11), "hour")

@@ -6,7 +6,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, tzinfo
 
 from lighting.domain import EnergyRecord, Measurement
 
@@ -55,13 +55,19 @@ class EnergyReport:
 def sensor_history(
     database, sensor_id: int, since: datetime, until: datetime, bucket: str
 ) -> list[ReadingPoint]:
-    """История замеров датчика, усреднённая по интервалам minute | hour."""
+    """История замеров датчика, усреднённая по интервалам minute | hour.
+
+    Границы интервалов считаются в поясе устройства (его берём из `since`), а не в UTC:
+    в базе время хранится в UTC (AGENTS.md, «Стыки между зонами»).
+    """
     if bucket not in READING_BUCKETS:
         raise ValueError(f"Интервал истории должен быть одним из {READING_BUCKETS}, получено {bucket}")
+    zone = _device_zone(since)
 
     groups: dict[datetime, list[Measurement]] = {}
     for measurement in database.load_measurements(sensor_id, since, until):
-        groups.setdefault(_bucket_start(measurement.time, bucket), []).append(measurement)
+        local_time = measurement.time.astimezone(zone)
+        groups.setdefault(_bucket_start(local_time, bucket), []).append(measurement)
 
     return [
         ReadingPoint(ts=ts, lux=round(_mean_lux(items), 1), cct=_mean_cct(items))
@@ -80,12 +86,13 @@ def energy_report(
     """Энергия за период по интервалам hour | day, с итогами и разбивкой по комнатам."""
     if bucket not in ENERGY_BUCKETS:
         raise ValueError(f"Интервал энергии должен быть одним из {ENERGY_BUCKETS}, получено {bucket}")
+    zone = _device_zone(since)
 
     records = database.load_energy(since, until, room_id)
     per_bucket: dict[datetime, float] = {}
     per_room: dict[int, float] = {}
     for record in records:
-        ts = _bucket_start(record.time, bucket)
+        ts = _bucket_start(record.time.astimezone(zone), bucket)
         per_bucket[ts] = per_bucket.get(ts, 0.0) + record.energy_wh
         if record.room_id is not None:
             per_room[record.room_id] = per_room.get(record.room_id, 0.0) + record.energy_wh
@@ -107,6 +114,13 @@ def energy_report(
         total_cost_rub=round(_cost(total_wh, tariff_rub_per_kwh), 2),
         by_room=by_room,
     )
+
+
+def _device_zone(moment: datetime) -> tzinfo:
+    """Пояс устройства: границы периодов приходят с часовым поясом (docs/api.md)."""
+    if moment.tzinfo is None:
+        raise ValueError("Границы периода должны быть с часовым поясом")
+    return moment.tzinfo
 
 
 def _bucket_start(moment: datetime, bucket: str) -> datetime:
