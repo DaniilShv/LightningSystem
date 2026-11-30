@@ -102,3 +102,35 @@ def test_broken_wire_raises_until_repaired() -> None:
 
     sensor.repair()
     assert sensor.read().lux == 0
+
+
+def test_daylight_override_replaces_the_curve() -> None:
+    sensor = VirtualSensor(clock=FixedClock(MIDDAY), window=0.5)
+
+    sensor.set_daylight(400)
+
+    assert sensor.read().lux == 200  # 400 на улице × окно 0.5
+
+
+def test_daylight_override_can_make_midday_dark() -> None:
+    sensor = VirtualSensor(clock=FixedClock(MIDDAY), window=1.0)
+
+    sensor.set_daylight(0)
+
+    assert sensor.read().lux == 0
+
+
+def test_daylight_override_is_reset_by_none() -> None:
+    sensor = VirtualSensor(clock=FixedClock(MIDDAY), window=1.0)
+    sensor.set_daylight(0)
+
+    sensor.set_daylight(None)
+
+    assert sensor.read().lux == 900
+
+
+def test_negative_daylight_is_rejected() -> None:
+    sensor = VirtualSensor(clock=FixedClock(MIDDAY), window=1.0)
+
+    with pytest.raises(ValueError):
+        sensor.set_daylight(-1)
