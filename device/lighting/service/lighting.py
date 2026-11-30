@@ -1,6 +1,7 @@
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from datetime import datetime
 
 from lighting.domain import (
     ColorMode,
@@ -30,10 +31,12 @@ from lighting.domain import (
 )
 from lighting.domain.entities import DEFAULT_TARGET_LUX
 from lighting.domain.light import DEFAULT_FADE_MS
-from lighting.hal import LightDriver, PowerMeter
+from lighting.hal import Clock, LightDriver, PowerMeter
 from lighting.policy import auto_brightness
 from lighting.service.errors import NotFoundError
 from lighting.storage import Database
+# Модуль целиком: имена его функций совпадают с методами истории ниже.
+from lighting.telemetry import query
 
 
 @dataclass(frozen=True)
@@ -67,11 +70,13 @@ class LightingService:
         database: Database,
         lights: Mapping[int, LightDriver],
         power_meter: PowerMeter,
+        clock: Clock,
         fade_ms: float = DEFAULT_FADE_MS,
     ) -> None:
         self._database = database
         self._lights = dict(lights)
         self._power_meter = power_meter
+        self._clock = clock
         self._fade_ms = fade_ms
         self._lock = threading.Lock()
         self._site = database.load_site()
@@ -269,6 +274,27 @@ class LightingService:
                 if updated != room:
                     self._save_room(updated)
 
+    # ---------- История и энергия ----------
+    # Арифметика (интервалы, средние, стоимость) — в telemetry/query.py, здесь только проверки.
+    # Замок не берём: состояние не меняется, а Database защищает себя сама.
+
+    def sensor_history(
+        self, sensor_id: int, since: datetime, until: datetime, bucket: str
+    ) -> list[query.ReadingPoint]:
+        """Средние показания датчика по интервалам minute | hour. Нет датчика → NotFoundError."""
+        self._sensor(sensor_id)
+        since, until = self._device_period(since, until)
+        return query.sensor_history(self._database, sensor_id, since, until, bucket)
+
+    def energy_report(
+        self, since: datetime, until: datetime, bucket: str, room_id: int | None = None
+    ) -> query.EnergyReport:
+        """Энергия и стоимость по интервалам hour | day. Тариф — из объекта."""
+        if room_id is not None:
+            self._room(room_id)
+        since, until = self._device_period(since, until)
+        return query.energy_report(self._database, self._site.tariff_rub_per_kwh, since, until, bucket, room_id)
+
     # ---------- Цикл вывода ----------
 
     def tick(self, dt: float) -> None:
@@ -308,6 +334,19 @@ class LightingService:
         if sensor_id not in self._sensors:
             raise NotFoundError(f"Датчика {sensor_id} нет")
         return self._sensors[sensor_id]
+
+    def _device_period(self, since: datetime, until: datetime) -> tuple[datetime, datetime]:
+        """Проверить период и перевести его в пояс устройства.
+
+        Клиент может прислать время в своём поясе, а часы и сутки на графике считаются по часам
+        устройства (docs/api.md): query берёт пояс интервалов из since.
+        """
+        if since.tzinfo is None or until.tzinfo is None:
+            raise ValueError("Время периода должно быть с часовым поясом")
+        if since >= until:
+            raise ValueError("Начало периода должно быть раньше конца")
+        zone = self._clock.now().tzinfo
+        return since.astimezone(zone), until.astimezone(zone)
 
     def _lamps_of(self, room_id: int) -> list[Lamp]:
         return [lamp for lamp in self._lamps.values() if lamp.room_id == room_id]
