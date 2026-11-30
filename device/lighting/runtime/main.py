@@ -14,6 +14,7 @@ from lighting.runtime.config import Settings
 from lighting.service.lighting import LightingService
 from lighting.service.system import SystemService
 from lighting.storage import Database, Registry, load_registry
+from lighting.telemetry.sensors import sensor_loop
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
 log = logging.getLogger(__name__)
@@ -123,23 +124,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.lighting_service = service
         # Для цикла опроса датчиков и эндпоинтов /sim/* (раздел «Стыки между зонами» в AGENTS.md).
         app.state.sensor_drivers = create_sensors(settings.runtime, database, registry, clock, lights)
-        app.state.clock = clock
-        loop = asyncio.create_task(output_loop(service, clock))
+        output_task = asyncio.create_task(output_loop(service, clock))
+        sensors_task = asyncio.create_task(sensor_loop(service, app.state.sensor_drivers))
         log.info("Устройство запущено, режим %s", settings.runtime)
         try:
             yield
         finally:
-            loop.cancel()
-            try:
-                await loop
-            except asyncio.CancelledError:
-                pass
+            sensors_task.cancel()
+            output_task.cancel()
+            for task in (sensors_task, output_task):
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
             service.close()
             database.close()
             log.info("Устройство остановлено: лампы погашены, ножки освобождены")
 
     app = FastAPI(title="LightningSystem", version=__version__, lifespan=lifespan)
     app.state.api_key = settings.api_key
+    # Часы доступны и до запуска: их перематывают тесты и эндпоинты /sim/*.
+    app.state.clock = clock
     app.state.system_service = SystemService(
         clock=clock, name=settings.device_name, version=__version__, runtime=settings.runtime
     )
