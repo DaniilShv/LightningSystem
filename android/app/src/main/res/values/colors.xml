@@ -4,4 +4,14 @@
     <color name="white">#FFFFFFFF</color>
     <color name="violet">#946C9D</color>
     <color name="textCollor">#fff</color>
+
+    <!-- Черновой эскиз: фиолетовый фон, белые карточки, тёмный текст. -->
+    <color name="text_dark">#FF1B1B1B</color>
+    <color name="text_dark_muted">#FF4A4A4A</color>
+    <color name="text_on_violet">#FF1B1B1B</color>
+    <color name="hint_on_violet">#CC1B1B1B</color>
+    <color name="card_lamp">#FFCDEBD3</color>
+    <color name="card_sensor">#FFF8CFC9</color>
+    <color name="card_off">#FFEF9A9A</color>
+    <color name="bulb_off">#FFD5D5D5</color>
 </resources>

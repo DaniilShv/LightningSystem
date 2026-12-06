@@ -1,0 +1,66 @@
+package com.example.applicationlightingcontrol;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import com.example.applicationlightingcontrol.network.dto.ControlRequest;
+import com.example.applicationlightingcontrol.network.dto.PowerRequest;
+import com.example.applicationlightingcontrol.network.dto.RoomDto;
+import com.google.gson.FieldNamingPolicy;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+
+import org.junit.Test;
+
+public class JsonMappingTest {
+
+    private final Gson gson = new GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .create();
+
+    @Test
+    public void parsesRoomFromApiExample() {
+        String json = "{"
+                + "\"id\":1,"
+                + "\"name\":\"Гостиная\","
+                + "\"is_on\":true,"
+                + "\"mode\":\"auto\","
+                + "\"brightness\":62,"
+                + "\"last_brightness\":62,"
+                + "\"target_lux\":300,"
+                + "\"color_mode\":\"circadian\","
+                + "\"color_temp_k\":3500,"
+                + "\"sensor\":{\"id\":1,\"status\":\"online\",\"lux\":296.4,\"cct\":3720},"
+                + "\"lamps\":[{\"id\":1,\"name\":\"Люстра\",\"brightness\":61.8,"
+                + "\"color_temp_k\":3510,\"power_w\":8.1}],"
+                + "\"power_w\":11.6"
+                + "}";
+
+        RoomDto room = gson.fromJson(json, RoomDto.class);
+
+        assertTrue(room.isOn);
+        assertEquals(62, room.brightness, 0.01);
+        assertEquals(3500, room.colorTempK, 0.01);
+        assertEquals(296.4, room.sensor.lux, 0.01);
+        assertEquals(Integer.valueOf(3720), room.sensor.cct);
+        assertNotNull(room.lamps);
+        assertEquals(1, room.lamps.size());
+        assertEquals(8.1, room.lamps.get(0).powerW, 0.01);
+    }
+
+    @Test
+    public void sendsOnlyFilledControlFields() {
+        ControlRequest request = new ControlRequest();
+        request.colorTempK = 3500;
+
+        assertEquals("{\"color_temp_k\":3500}", gson.toJson(request));
+    }
+
+    @Test
+    public void sendsPowerFlag() {
+        assertEquals("{\"on\":true}", gson.toJson(new PowerRequest(true)));
+        assertFalse(gson.toJson(new PowerRequest(false)).contains("true"));
+    }
+}

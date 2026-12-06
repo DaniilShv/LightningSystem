@@ -33,6 +33,9 @@ local.properties
 *.ipr
 *.iws
 
+# Профилировщик Android Studio (дампы памяти)
+*.hprof
+
 # Android Studio captures folder
 captures/
 
@@ -42,6 +45,7 @@ captures/
 # Keystore files (не публикуйте ключи подписи!)
 *.jks
 *.keystore
+keystore.properties
 
 # Version control
 vcs.xml
@@ -72,6 +76,9 @@ secrets.properties
 # Секреты и данные устройства
 .env
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 
 # Python
 .venv/
