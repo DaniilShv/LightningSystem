@@ -32,15 +32,6 @@ local.properties
 *.iml
 *.ipr
 *.iws
-.idea/workspace.xml
-.idea/tasks.xml
-.idea/gradle.xml
-.idea/assetWizardSettings.xml
-.idea/dictionaries
-.idea/libraries
-.idea/caches
-.idea/modules.xml
-.idea/navEditor.xml
 
 # Android Studio captures folder
 captures/
@@ -74,3 +65,19 @@ lint/tmp/
 # Secrets / environment
 *.env
 secrets.properties
+
+# Personal notes
+/notes
+
+# Секреты и данные устройства
+.env
+*.db
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# IDE
+.vscode/
