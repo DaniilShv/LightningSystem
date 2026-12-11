@@ -48,7 +48,7 @@ public class MainActivity extends AppCompatActivity {
         if (settings.hasAddress()) {
             btnMainAction.setText("Продолжить");
             btnMainAction.setOnClickListener(v ->
-                    startActivity(new Intent(MainActivity.this, RoomsActivity.class)));
+                    startActivity(new Intent(MainActivity.this, MenuActivity.class)));
             btnReconnect.setVisibility(View.VISIBLE);
             btnReconnect.setOnClickListener(v ->
                     startActivity(new Intent(MainActivity.this, ConnectingDevice.class)));

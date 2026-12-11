@@ -28,6 +28,12 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".MenuActivity"
+            android:exported="false" />
+        <activity
+            android:name=".TariffActivity"
+            android:exported="false" />
+        <activity
             android:name=".RoomsActivity"
             android:exported="false" />
         <activity

@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 import com.example.applicationlightingcontrol.network.dto.ControlRequest;
 import com.example.applicationlightingcontrol.network.dto.PowerRequest;
 import com.example.applicationlightingcontrol.network.dto.RoomDto;
+import com.example.applicationlightingcontrol.network.dto.SiteDto;
+import com.example.applicationlightingcontrol.network.dto.SiteUpdateRequest;
 import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -62,5 +64,15 @@ public class JsonMappingTest {
     public void sendsPowerFlag() {
         assertEquals("{\"on\":true}", gson.toJson(new PowerRequest(true)));
         assertFalse(gson.toJson(new PowerRequest(false)).contains("true"));
+    }
+
+    @Test
+    public void parsesSiteAndSendsOnlyTariff() {
+        SiteDto site = gson.fromJson(
+                "{\"name\":\"Квартира\",\"tariff_rub_per_kwh\":5.5}", SiteDto.class);
+
+        assertEquals("Квартира", site.name);
+        assertEquals(5.5, site.tariffRubPerKwh, 0.001);
+        assertEquals("{\"tariff_rub_per_kwh\":5.5}", gson.toJson(new SiteUpdateRequest(5.5)));
     }
 }

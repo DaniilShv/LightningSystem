@@ -129,7 +129,7 @@ public class ConnectingDevice extends AppCompatActivity {
                     Toast.makeText(ConnectingDevice.this,
                             "Подключено: " + health.name, Toast.LENGTH_SHORT).show();
 
-                    Intent intent = new Intent(ConnectingDevice.this, RoomsActivity.class);
+                    Intent intent = new Intent(ConnectingDevice.this, MenuActivity.class);
                     intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
                     startActivity(intent);
                     finish();

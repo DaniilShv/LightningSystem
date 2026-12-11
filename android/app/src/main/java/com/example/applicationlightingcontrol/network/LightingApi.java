@@ -8,6 +8,8 @@ import com.example.applicationlightingcontrol.network.dto.LampDto;
 import com.example.applicationlightingcontrol.network.dto.PowerRequest;
 import com.example.applicationlightingcontrol.network.dto.RoomDto;
 import com.example.applicationlightingcontrol.network.dto.SensorDto;
+import com.example.applicationlightingcontrol.network.dto.SiteDto;
+import com.example.applicationlightingcontrol.network.dto.SiteUpdateRequest;
 
 import java.util.List;
 
@@ -28,6 +30,12 @@ public interface LightingApi {
 
     @GET("auth/check")
     Call<AuthCheckDto> checkAuth();
+
+    @GET("site")
+    Call<SiteDto> getSite();
+
+    @PATCH("site")
+    Call<SiteDto> updateSite(@Body SiteUpdateRequest body);
 
     @GET("rooms")
     Call<List<RoomDto>> getRooms();
