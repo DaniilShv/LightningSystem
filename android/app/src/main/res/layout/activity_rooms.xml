@@ -61,7 +61,7 @@
         android:paddingTop="2dp"
         android:paddingEnd="16dp"
         android:paddingBottom="12dp"
-        android:text="«+» — создать комнату. Долгое нажатие на комнату — удалить."
+        android:text="«+» — создать комнату. Долгое нажатие на комнату — редактировать или удалить."
         android:textColor="@color/hint_on_violet"
         android:textSize="12sp" />
 

@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -25,6 +26,7 @@ import com.example.applicationlightingcontrol.network.ApiErrors;
 import com.example.applicationlightingcontrol.network.LightingApi;
 import com.example.applicationlightingcontrol.network.dto.CreateRoomRequest;
 import com.example.applicationlightingcontrol.network.dto.RoomDto;
+import com.example.applicationlightingcontrol.network.dto.UpdateRoomRequest;
 import com.google.android.material.appbar.MaterialToolbar;
 
 import java.util.ArrayList;
@@ -110,7 +112,7 @@ public class RoomsActivity extends AppCompatActivity {
             if (adapter.isAdd(position)) {
                 return false;
             }
-            showDeleteRoomDialog(adapter.getItem(position));
+            showRoomActionsDialog(adapter.getItem(position));
             return true;
         });
     }
@@ -171,6 +173,118 @@ public class RoomsActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("Отмена", null)
                 .show();
+    }
+
+    private void showRoomActionsDialog(RoomDto room) {
+        String[] actions = {"Редактировать", "Удалить"};
+        new AlertDialog.Builder(this)
+                .setTitle(room.name)
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        showEditRoomDialog(room);
+                    } else {
+                        showDeleteRoomDialog(room);
+                    }
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void showEditRoomDialog(RoomDto room) {
+        int padding = (int) (20 * getResources().getDisplayMetrics().density);
+
+        EditText nameInput = new EditText(this);
+        nameInput.setHint("Название комнаты");
+        nameInput.setSingleLine(true);
+        nameInput.setText(room.name);
+
+        EditText luxInput = new EditText(this);
+        luxInput.setHint("Целевая освещённость, люкс");
+        luxInput.setSingleLine(true);
+        luxInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        luxInput.setText(String.format(java.util.Locale.ROOT, "%.0f", room.targetLux));
+
+        TextView hint = new TextView(this);
+        hint.setText("Освещённость, которую авто-режим держит с помощью датчика. Обычно 300 лк.");
+        hint.setTextSize(12);
+        hint.setTextColor(getColor(R.color.text_dark_muted));
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(padding, padding / 2, padding, 0);
+        box.addView(nameInput);
+        box.addView(luxInput);
+        box.addView(hint);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Редактировать комнату")
+                .setView(box)
+                .setPositiveButton("Сохранить", (dialog, which) -> {
+                    String name = nameInput.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        Toast.makeText(this, "Введите название комнаты", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    String rawLux = luxInput.getText().toString().trim().replace(',', '.');
+                    if (rawLux.isEmpty()) {
+                        Toast.makeText(this, "Введите целевую освещённость", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    double targetLux;
+                    try {
+                        targetLux = Double.parseDouble(rawLux);
+                    } catch (NumberFormatException error) {
+                        Toast.makeText(this, "Освещённость должна быть числом", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (targetLux < 0) {
+                        Toast.makeText(this, "Освещённость не может быть отрицательной",
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    updateRoom(room, name, targetLux);
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void updateRoom(RoomDto room, String name, double targetLux) {
+        if (actionInProgress) {
+            return;
+        }
+        actionInProgress = true;
+        tvStatus.setText("Сохраняем комнату…");
+
+        api.updateRoom(room.id, new UpdateRoomRequest(name, targetLux))
+                .enqueue(new Callback<RoomDto>() {
+                    @Override
+                    public void onResponse(Call<RoomDto> call, Response<RoomDto> response) {
+                        actionInProgress = false;
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (response.isSuccessful() && response.body() != null) {
+                            Toast.makeText(RoomsActivity.this,
+                                    "Комната сохранена", Toast.LENGTH_SHORT).show();
+                            loadRooms();
+                        } else {
+                            tvStatus.setText(ApiErrors.message(response));
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<RoomDto> call, Throwable error) {
+                        actionInProgress = false;
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        tvStatus.setText(ApiErrors.message(error));
+                    }
+                });
     }
 
     private void showDeleteRoomDialog(RoomDto room) {

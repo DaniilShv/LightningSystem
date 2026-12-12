@@ -3,6 +3,7 @@ package com.example.applicationlightingcontrol.network;
 import com.example.applicationlightingcontrol.network.dto.AuthCheckDto;
 import com.example.applicationlightingcontrol.network.dto.ControlRequest;
 import com.example.applicationlightingcontrol.network.dto.CreateRoomRequest;
+import com.example.applicationlightingcontrol.network.dto.EnergyReportDto;
 import com.example.applicationlightingcontrol.network.dto.HealthDto;
 import com.example.applicationlightingcontrol.network.dto.LampDto;
 import com.example.applicationlightingcontrol.network.dto.PowerRequest;
@@ -10,6 +11,8 @@ import com.example.applicationlightingcontrol.network.dto.RoomDto;
 import com.example.applicationlightingcontrol.network.dto.SensorDto;
 import com.example.applicationlightingcontrol.network.dto.SiteDto;
 import com.example.applicationlightingcontrol.network.dto.SiteUpdateRequest;
+import com.example.applicationlightingcontrol.network.dto.UpdateNameRequest;
+import com.example.applicationlightingcontrol.network.dto.UpdateRoomRequest;
 
 import java.util.List;
 
@@ -43,6 +46,9 @@ public interface LightingApi {
     @POST("rooms")
     Call<RoomDto> createRoom(@Body CreateRoomRequest body);
 
+    @PATCH("rooms/{id}")
+    Call<RoomDto> updateRoom(@Path("id") int roomId, @Body UpdateRoomRequest body);
+
     @GET("rooms/{id}")
     Call<RoomDto> getRoom(@Path("id") int roomId);
 
@@ -58,8 +64,19 @@ public interface LightingApi {
     @GET("lamps")
     Call<List<LampDto>> getLamps(@Query("free") boolean free);
 
+    @PATCH("lamps/{id}")
+    Call<LampDto> renameLamp(@Path("id") int lampId, @Body UpdateNameRequest body);
+
     @GET("sensors")
     Call<List<SensorDto>> getSensors(@Query("free") boolean free);
+
+    @PATCH("sensors/{id}")
+    Call<SensorDto> renameSensor(@Path("id") int sensorId, @Body UpdateNameRequest body);
+
+    @GET("energy")
+    Call<EnergyReportDto> getEnergy(@Query("from") String from,
+                                    @Query("to") String to,
+                                    @Query("bucket") String bucket);
 
     @PUT("rooms/{id}/lamps/{lampId}")
     Call<RoomDto> bindLamp(@Path("id") int roomId, @Path("lampId") int lampId);

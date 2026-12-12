@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -24,11 +25,14 @@ import com.example.applicationlightingcontrol.network.LightingApi;
 import com.example.applicationlightingcontrol.network.dto.LampDto;
 import com.example.applicationlightingcontrol.network.dto.RoomDto;
 import com.example.applicationlightingcontrol.network.dto.SensorDto;
+import com.example.applicationlightingcontrol.network.dto.UpdateNameRequest;
 import com.google.android.material.appbar.MaterialToolbar;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -63,6 +67,8 @@ public class RoomDevicesActivity extends AppCompatActivity {
     private RoomDto room;
     private boolean loading;
     private boolean actionInProgress;
+    /** Имена датчиков из реестра: в ответе комнаты имени датчика нет. */
+    private final Map<Integer, String> sensorNames = new HashMap<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -117,11 +123,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
             if (adapter.isAdd(position) || room == null) {
                 return false;
             }
-            if (adapter.isSensor(position)) {
-                showUnbindSensorDialog();
-            } else {
-                showUnbindLampDialog(adapter.getLamp(position));
-            }
+            showDeviceActionsDialog(position);
             return true;
         });
     }
@@ -131,6 +133,8 @@ public class RoomDevicesActivity extends AppCompatActivity {
         super.onResume();
         if (api != null) {
             handler.post(pollTask);
+            // Имена устройств могли изменить на другом экране или в другом клиенте.
+            loadSensorNames();
         }
     }
 
@@ -192,10 +196,49 @@ public class RoomDevicesActivity extends AppCompatActivity {
     }
 
     private void applyRoom(RoomDto newRoom) {
+        // Имя датчика хранится в реестре, а не в комнате — подставляем из кэша.
+        if (newRoom.sensor != null) {
+            String name = sensorNames.get(newRoom.sensor.id);
+            if (name != null) {
+                newRoom.sensor.name = name;
+            }
+        }
         room = newRoom;
         adapter.setRoom(newRoom);
         toolbar.setSubtitle(newRoom.name);
         tvStatus.setText("");
+    }
+
+    private void loadSensorNames() {
+        api.getSensors(false).enqueue(new Callback<List<SensorDto>>() {
+            @Override
+            public void onResponse(Call<List<SensorDto>> call, Response<List<SensorDto>> response) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (!response.isSuccessful() || response.body() == null) {
+                    return;
+                }
+                sensorNames.clear();
+                for (SensorDto sensor : response.body()) {
+                    sensorNames.put(sensor.id, sensor.name);
+                }
+                if (room != null) {
+                    if (room.sensor != null) {
+                        String name = sensorNames.get(room.sensor.id);
+                        if (name != null) {
+                            room.sensor.name = name;
+                        }
+                    }
+                    adapter.setRoom(room);
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<SensorDto>> call, Throwable error) {
+                // Без имён датчиков экран тоже работает: показываем «Датчик N».
+            }
+        });
     }
 
     private void showAddDeviceDialog() {
@@ -392,10 +435,163 @@ public class RoomDevicesActivity extends AppCompatActivity {
         String cct = sensor.cct == null ? "—" : sensor.cct + " K";
 
         new AlertDialog.Builder(this)
-                .setTitle("Датчик " + sensor.id)
+                .setTitle(sensorName(sensor))
                 .setMessage("Статус: " + status + "\nОсвещённость: " + lux + "\nОттенок: " + cct)
                 .setPositiveButton("Закрыть", null)
                 .show();
+    }
+
+    private void showDeviceActionsDialog(int position) {
+        String[] actions = {"Переименовать", "Отвязать"};
+
+        if (adapter.isSensor(position)) {
+            final SensorDto sensor = adapter.getSensor();
+            new AlertDialog.Builder(this)
+                    .setTitle(sensorName(sensor))
+                    .setItems(actions, (dialog, which) -> {
+                        if (which == 0) {
+                            showRenameSensorDialog(sensor);
+                        } else {
+                            showUnbindSensorDialog();
+                        }
+                    })
+                    .setNegativeButton("Отмена", null)
+                    .show();
+        } else {
+            final LampDto lamp = adapter.getLamp(position);
+            new AlertDialog.Builder(this)
+                    .setTitle(lamp.name)
+                    .setItems(actions, (dialog, which) -> {
+                        if (which == 0) {
+                            showRenameLampDialog(lamp);
+                        } else {
+                            showUnbindLampDialog(lamp);
+                        }
+                    })
+                    .setNegativeButton("Отмена", null)
+                    .show();
+        }
+    }
+
+    private void showRenameLampDialog(LampDto lamp) {
+        EditText input = new EditText(this);
+        input.setHint("Название лампы");
+        input.setSingleLine(true);
+        input.setText(lamp.name);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Переименовать лампу")
+                .setView(input)
+                .setPositiveButton("Сохранить", (dialog, which) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        Toast.makeText(this, "Введите название", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    renameLamp(lamp, name);
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void showRenameSensorDialog(SensorDto sensor) {
+        EditText input = new EditText(this);
+        input.setHint("Название датчика");
+        input.setSingleLine(true);
+        input.setText(sensorName(sensor));
+
+        new AlertDialog.Builder(this)
+                .setTitle("Переименовать датчик")
+                .setView(input)
+                .setPositiveButton("Сохранить", (dialog, which) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        Toast.makeText(this, "Введите название", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    renameSensor(sensor, name);
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void renameLamp(LampDto lamp, String name) {
+        if (actionInProgress) {
+            return;
+        }
+        actionInProgress = true;
+        tvStatus.setText("Переименовываем лампу…");
+
+        api.renameLamp(lamp.id, new UpdateNameRequest(name)).enqueue(new Callback<LampDto>() {
+            @Override
+            public void onResponse(Call<LampDto> call, Response<LampDto> response) {
+                actionInProgress = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (response.isSuccessful() && response.body() != null) {
+                    tvStatus.setText("");
+                    loadRoom();
+                    Toast.makeText(RoomDevicesActivity.this,
+                            "Лампа переименована", Toast.LENGTH_SHORT).show();
+                } else {
+                    tvStatus.setText(ApiErrors.message(response));
+                }
+            }
+
+            @Override
+            public void onFailure(Call<LampDto> call, Throwable error) {
+                actionInProgress = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                tvStatus.setText(ApiErrors.message(error));
+            }
+        });
+    }
+
+    private void renameSensor(SensorDto sensor, String name) {
+        if (actionInProgress) {
+            return;
+        }
+        actionInProgress = true;
+        tvStatus.setText("Переименовываем датчик…");
+
+        api.renameSensor(sensor.id, new UpdateNameRequest(name)).enqueue(new Callback<SensorDto>() {
+            @Override
+            public void onResponse(Call<SensorDto> call, Response<SensorDto> response) {
+                actionInProgress = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (response.isSuccessful() && response.body() != null) {
+                    sensorNames.put(sensor.id, response.body().name);
+                    tvStatus.setText("");
+                    loadRoom();
+                    Toast.makeText(RoomDevicesActivity.this,
+                            "Датчик переименован", Toast.LENGTH_SHORT).show();
+                } else {
+                    tvStatus.setText(ApiErrors.message(response));
+                }
+            }
+
+            @Override
+            public void onFailure(Call<SensorDto> call, Throwable error) {
+                actionInProgress = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                tvStatus.setText(ApiErrors.message(error));
+            }
+        });
+    }
+
+    private String sensorName(SensorDto sensor) {
+        if (sensor.name != null && !sensor.name.isEmpty()) {
+            return sensor.name;
+        }
+        String cached = sensorNames.get(sensor.id);
+        return cached != null ? cached : "Датчик " + sensor.id;
     }
 
     private void showUnbindLampDialog(LampDto lamp) {

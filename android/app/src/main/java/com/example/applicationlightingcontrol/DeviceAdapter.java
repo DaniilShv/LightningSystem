@@ -112,7 +112,9 @@ public class DeviceAdapter extends BaseAdapter {
 
         if (isSensor(position)) {
             SensorDto sensor = room.sensor;
-            name.setText("Датчик " + sensor.id);
+            name.setText(room.sensor.name != null && !room.sensor.name.isEmpty()
+                    ? room.sensor.name
+                    : "Датчик " + sensor.id);
             subtitle.setText(describeSensor(sensor));
             boolean offline = "offline".equals(sensor.status);
             card.setCardBackgroundColor(ContextCompat.getColor(context,

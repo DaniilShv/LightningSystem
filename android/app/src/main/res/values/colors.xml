@@ -14,4 +14,5 @@
     <color name="card_sensor">#FFF8CFC9</color>
     <color name="card_off">#FFEF9A9A</color>
     <color name="bulb_off">#FFD5D5D5</color>
+    <color name="period_selected">#FFF2B300</color>
 </resources>

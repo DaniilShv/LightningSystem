@@ -200,6 +200,15 @@ public class RoomControlActivity extends AppCompatActivity {
             if (updatingUi) {
                 return;
             }
+            if (isChecked && !isAutoAvailable(currentRoom)) {
+                // Без датчика онлайн устройство ответит 409 — не отправляем запрос зря.
+                updatingUi = true;
+                cbAutoMode.setChecked(false);
+                updatingUi = false;
+                setBrightnessEnabled(true);
+                tvStatus.setText("Авто-режим недоступен: нужен датчик онлайн");
+                return;
+            }
             // В авто-режиме яркость задаёт датчик, ползунок сразу блокируем.
             setBrightnessEnabled(!isChecked);
             ControlRequest request = new ControlRequest();
@@ -277,6 +286,14 @@ public class RoomControlActivity extends AppCompatActivity {
         cbCircadian.setChecked("circadian".equals(room.colorMode));
         updatingUi = false;
 
+        // Авто-режим имеет смысл только с датчиком онлайн. Иначе галочку не нажать.
+        boolean autoAvailable = "auto".equals(room.mode) || isAutoAvailable(room);
+        cbAutoMode.setEnabled(autoAvailable);
+        cbAutoMode.setAlpha(autoAvailable ? 1f : 0.5f);
+        cbAutoMode.setText(autoAvailable
+                ? "Авто режим"
+                : "Авто режим (нужен датчик онлайн)");
+
         setBrightnessEnabled(!"auto".equals(room.mode));
         updateBrightnessLabel(sbBrightness.getProgress());
         updateColorLabel(colorKelvin);
@@ -352,6 +369,10 @@ public class RoomControlActivity extends AppCompatActivity {
     private void setBrightnessEnabled(boolean enabled) {
         sbBrightness.setEnabled(enabled);
         rowBrightness.setAlpha(enabled ? 1f : 0.5f);
+    }
+
+    private boolean isAutoAvailable(RoomDto room) {
+        return room != null && room.sensor != null && !"offline".equals(room.sensor.status);
     }
 
     private void updateBrightnessLabel(int percent) {

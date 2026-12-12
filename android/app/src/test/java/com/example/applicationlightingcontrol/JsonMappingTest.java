@@ -6,10 +6,13 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import com.example.applicationlightingcontrol.network.dto.ControlRequest;
+import com.example.applicationlightingcontrol.network.dto.EnergyReportDto;
 import com.example.applicationlightingcontrol.network.dto.PowerRequest;
 import com.example.applicationlightingcontrol.network.dto.RoomDto;
 import com.example.applicationlightingcontrol.network.dto.SiteDto;
 import com.example.applicationlightingcontrol.network.dto.SiteUpdateRequest;
+import com.example.applicationlightingcontrol.network.dto.UpdateNameRequest;
+import com.example.applicationlightingcontrol.network.dto.UpdateRoomRequest;
 import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -74,5 +77,35 @@ public class JsonMappingTest {
         assertEquals("Квартира", site.name);
         assertEquals(5.5, site.tariffRubPerKwh, 0.001);
         assertEquals("{\"tariff_rub_per_kwh\":5.5}", gson.toJson(new SiteUpdateRequest(5.5)));
+    }
+
+    @Test
+    public void parsesEnergyReport() {
+        String json = "{"
+                + "\"bucket\":\"day\","
+                + "\"points\":[{\"ts\":\"2026-10-13T00:00:00+05:00\","
+                + "\"energy_wh\":182.4,\"cost_rub\":1.09}],"
+                + "\"total_kwh\":1.31,"
+                + "\"total_cost_rub\":7.86,"
+                + "\"by_room\":[{\"room_id\":1,\"name\":\"Гостиная\",\"energy_wh\":702.5}]"
+                + "}";
+
+        EnergyReportDto report = gson.fromJson(json, EnergyReportDto.class);
+
+        assertEquals("day", report.bucket);
+        assertEquals(1, report.points.size());
+        assertEquals(182.4, report.points.get(0).energyWh, 0.01);
+        assertEquals(1.09, report.points.get(0).costRub, 0.01);
+        assertEquals(1.31, report.totalKwh, 0.001);
+        assertEquals(7.86, report.totalCostRub, 0.001);
+        assertEquals("Гостиная", report.byRoom.get(0).name);
+    }
+
+    @Test
+    public void sendsRoomAndDeviceUpdates() {
+        assertEquals("{\"name\":\"Спальня\",\"target_lux\":250.0}",
+                gson.toJson(new UpdateRoomRequest("Спальня", 250)));
+        assertEquals("{\"name\":\"Люстра\"}",
+                gson.toJson(new UpdateNameRequest("Люстра")));
     }
 }

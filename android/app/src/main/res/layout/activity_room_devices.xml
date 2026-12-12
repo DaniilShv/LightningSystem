@@ -62,7 +62,7 @@
         android:paddingTop="2dp"
         android:paddingEnd="16dp"
         android:paddingBottom="12dp"
-        android:text="«+» — привязать лампу или датчик. Долгое нажатие — отвязать."
+        android:text="«+» — привязать лампу или датчик. Долгое нажатие — переименовать или отвязать."
         android:textColor="@color/hint_on_violet"
         android:textSize="12sp" />
 
