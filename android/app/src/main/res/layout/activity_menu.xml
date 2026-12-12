@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/violet"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="24dp"
+    tools:context=".MenuActivity">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Главное меню"
+        android:textColor="@color/text_on_violet"
+        android:textSize="24sp"
+        android:textStyle="bold" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRooms"
+        style="@style/Widget.Material3.Button"
+        android:layout_width="260dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="40dp"
+        android:text="Настройка комнат"
+        android:textColor="@color/text_dark"
+        android:textSize="16sp"
+        app:backgroundTint="@color/white"
+        app:cornerRadius="14dp"
+        app:elevation="0dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnTariff"
+        style="@style/Widget.Material3.Button"
+        android:layout_width="260dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="Тариф"
+        android:textColor="@color/text_dark"
+        android:textSize="16sp"
+        app:backgroundTint="@color/white"
+        app:cornerRadius="14dp"
+        app:elevation="0dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnBack"
+        style="@style/Widget.Material3.Button"
+        android:layout_width="260dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="Назад"
+        android:textColor="@color/text_dark"
+        android:textSize="16sp"
+        app:backgroundTint="@color/white"
+        app:cornerRadius="14dp"
+        app:elevation="0dp" />
+
+</LinearLayout>
