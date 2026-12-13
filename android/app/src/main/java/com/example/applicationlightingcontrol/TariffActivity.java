@@ -13,6 +13,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Pair;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -23,12 +24,17 @@ import com.example.applicationlightingcontrol.network.LightingApi;
 import com.example.applicationlightingcontrol.network.dto.EnergyReportDto;
 import com.example.applicationlightingcontrol.network.dto.SiteDto;
 import com.example.applicationlightingcontrol.network.dto.SiteUpdateRequest;
+import com.example.applicationlightingcontrol.util.EnergyPeriod;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.datepicker.CalendarConstraints;
+import com.google.android.material.datepicker.DateValidatorPointBackward;
+import com.google.android.material.datepicker.MaterialDatePicker;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Locale;
+import java.util.TimeZone;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -41,9 +47,12 @@ import retrofit2.Response;
 public class TariffActivity extends AppCompatActivity {
 
     private static final String STATE_PERIOD = "selected_period";
+    private static final String STATE_CUSTOM_FIRST = "custom_first_day";
+    private static final String STATE_CUSTOM_LAST = "custom_last_day";
+    private static final String TAG_PERIOD_PICKER = "energy_period_picker";
 
     private enum Period {
-        TODAY, WEEK, MONTH
+        TODAY, WEEK, MONTH, CUSTOM
     }
 
     private DeviceSettings settings;
@@ -57,6 +66,7 @@ public class TariffActivity extends AppCompatActivity {
     private MaterialButton btnToday;
     private MaterialButton btnWeek;
     private MaterialButton btnMonth;
+    private MaterialButton btnCustom;
     private EnergyChartView energyChart;
     private ProgressBar energyProgress;
     private TextView tvEmpty;
@@ -66,6 +76,9 @@ public class TariffActivity extends AppCompatActivity {
     private boolean saving;
     private boolean loadingEnergy;
     private Period selectedPeriod = Period.TODAY;
+    // Свой период: первый и последний день в том виде, как их отдаёт календарь (полночь UTC).
+    private long customFirstDay;
+    private long customLastDay;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -100,6 +113,7 @@ public class TariffActivity extends AppCompatActivity {
         btnToday = findViewById(R.id.btnToday);
         btnWeek = findViewById(R.id.btnWeek);
         btnMonth = findViewById(R.id.btnMonth);
+        btnCustom = findViewById(R.id.btnCustom);
         energyChart = findViewById(R.id.energyChart);
         energyProgress = findViewById(R.id.energyProgress);
         tvEmpty = findViewById(R.id.tvEmpty);
@@ -109,6 +123,7 @@ public class TariffActivity extends AppCompatActivity {
         btnToday.setOnClickListener(v -> selectPeriod(Period.TODAY));
         btnWeek.setOnClickListener(v -> selectPeriod(Period.WEEK));
         btnMonth.setOnClickListener(v -> selectPeriod(Period.MONTH));
+        btnCustom.setOnClickListener(v -> showPeriodPicker());
 
         restorePeriod(savedInstanceState);
         updatePeriodButtons();
@@ -120,6 +135,8 @@ public class TariffActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putString(STATE_PERIOD, selectedPeriod.name());
+        outState.putLong(STATE_CUSTOM_FIRST, customFirstDay);
+        outState.putLong(STATE_CUSTOM_LAST, customLastDay);
     }
 
     private void restorePeriod(Bundle savedInstanceState) {
@@ -134,6 +151,11 @@ public class TariffActivity extends AppCompatActivity {
             selectedPeriod = Period.valueOf(saved);
         } catch (IllegalArgumentException ignored) {
             // Неизвестное значение — оставляем период по умолчанию.
+        }
+        customFirstDay = savedInstanceState.getLong(STATE_CUSTOM_FIRST);
+        customLastDay = savedInstanceState.getLong(STATE_CUSTOM_LAST);
+        if (selectedPeriod == Period.CUSTOM && customLastDay < customFirstDay) {
+            selectedPeriod = Period.TODAY;
         }
     }
 
@@ -248,6 +270,36 @@ public class TariffActivity extends AppCompatActivity {
         loadEnergy();
     }
 
+    private void showPeriodPicker() {
+        if (loadingEnergy) {
+            return;
+        }
+        // Будущие дни выбрать нельзя: энергии за них ещё нет.
+        CalendarConstraints constraints = new CalendarConstraints.Builder()
+                .setValidator(DateValidatorPointBackward.now())
+                .build();
+        MaterialDatePicker.Builder<Pair<Long, Long>> builder =
+                MaterialDatePicker.Builder.dateRangePicker()
+                        .setTitleText(R.string.period_pick_title)
+                        .setCalendarConstraints(constraints);
+        if (selectedPeriod == Period.CUSTOM) {
+            builder.setSelection(new Pair<>(customFirstDay, customLastDay));
+        }
+
+        MaterialDatePicker<Pair<Long, Long>> picker = builder.build();
+        picker.addOnPositiveButtonClickListener(selection -> {
+            if (selection == null || selection.first == null || selection.second == null) {
+                return;
+            }
+            customFirstDay = selection.first;
+            customLastDay = selection.second;
+            selectedPeriod = Period.CUSTOM;
+            updatePeriodButtons();
+            loadEnergy();
+        });
+        picker.show(getSupportFragmentManager(), TAG_PERIOD_PICKER);
+    }
+
     private void updatePeriodButtons() {
         int selected = ContextCompat.getColor(this, R.color.period_selected);
         int normal = ContextCompat.getColor(this, R.color.white);
@@ -258,12 +310,21 @@ public class TariffActivity extends AppCompatActivity {
                 selectedPeriod == Period.WEEK ? selected : normal));
         btnMonth.setBackgroundTintList(ColorStateList.valueOf(
                 selectedPeriod == Period.MONTH ? selected : normal));
+        btnCustom.setBackgroundTintList(ColorStateList.valueOf(
+                selectedPeriod == Period.CUSTOM ? selected : normal));
+
+        if (selectedPeriod == Period.CUSTOM) {
+            btnCustom.setText(EnergyPeriod.label(customFirstDay, customLastDay));
+        } else {
+            btnCustom.setText(R.string.period_custom);
+        }
     }
 
     private void setPeriodButtonsEnabled(boolean enabled) {
         btnToday.setEnabled(enabled);
         btnWeek.setEnabled(enabled);
         btnMonth.setEnabled(enabled);
+        btnCustom.setEnabled(enabled);
     }
 
     private void loadEnergy() {
@@ -275,9 +336,19 @@ public class TariffActivity extends AppCompatActivity {
         tvEmpty.setVisibility(View.GONE);
         setPeriodButtonsEnabled(false);
 
-        Calendar from = startOfPeriod();
-        Calendar to = Calendar.getInstance();
-        String bucket = selectedPeriod == Period.TODAY ? "hour" : "day";
+        Calendar from;
+        Calendar to;
+        String bucket;
+        if (selectedPeriod == Period.CUSTOM) {
+            TimeZone zone = TimeZone.getDefault();
+            from = EnergyPeriod.from(customFirstDay, zone);
+            to = EnergyPeriod.to(customLastDay, zone);
+            bucket = EnergyPeriod.bucket(EnergyPeriod.dayCount(customFirstDay, customLastDay));
+        } else {
+            from = startOfPeriod();
+            to = Calendar.getInstance();
+            bucket = selectedPeriod == Period.TODAY ? "hour" : "day";
+        }
 
         api.getEnergy(formatTime(from), formatTime(to), bucket)
                 .enqueue(new Callback<EnergyReportDto>() {
