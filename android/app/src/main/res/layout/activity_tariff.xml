@@ -5,19 +5,15 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/violet"
     android:orientation="vertical"
     tools:context=".TariffActivity">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
+        style="@style/Widget.App.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        app:navigationContentDescription="Назад"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        app:navigationIconTint="@color/text_on_violet"
-        app:title="Тариф"
-        app:titleTextColor="@color/text_on_violet" />
+        app:title="@string/title_tariff" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -39,56 +35,48 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Тариф за электричество"
+                android:text="@string/tariff_heading"
                 android:textColor="@color/text_on_violet"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
             <EditText
                 android:id="@+id/etTariff"
+                style="@style/Widget.App.Input"
                 android:layout_width="220dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:background="@drawable/bg_input_white"
                 android:gravity="center"
-                android:hint="5.50"
+                android:hint="@string/hint_tariff"
                 android:importantForAutofill="no"
                 android:inputType="numberDecimal"
+                android:digits="0123456789.,"
+                android:maxLength="10"
                 android:maxLines="1"
-                android:paddingStart="16dp"
-                android:paddingTop="14dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="14dp"
-                android:textColor="@color/text_dark"
-                android:textColorHint="#FF9A9A9A"
                 android:textSize="28sp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="₽ за кВт·ч"
+                android:text="@string/tariff_unit"
                 android:textColor="@color/text_on_violet"
                 android:textSize="16sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSave"
-                style="@style/Widget.Material3.Button"
+                style="@style/Widget.App.Button.White"
                 android:layout_width="220dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Сохранить"
-                android:textColor="@color/text_dark"
-                android:textSize="16sp"
-                app:backgroundTint="@color/white"
-                app:cornerRadius="14dp"
-                app:elevation="0dp" />
+                android:text="@string/action_save" />
 
             <ProgressBar
                 android:id="@+id/progress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
+                android:indeterminateTint="@color/text_on_violet"
                 android:visibility="gone" />
 
             <TextView
@@ -104,7 +92,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="28dp"
-                android:text="Энергия"
+                android:text="@string/energy_heading"
                 android:textColor="@color/text_on_violet"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -117,52 +105,31 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnToday"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.App.Button.Period"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="Сегодня"
-                    android:textColor="@color/text_dark"
-                    android:textSize="12sp"
-                    app:backgroundTint="@color/white"
-                    app:cornerRadius="12dp"
-                    app:elevation="0dp" />
+                    android:text="@string/period_today" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnWeek"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.App.Button.Period"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="Неделя"
-                    android:textColor="@color/text_dark"
-                    android:textSize="12sp"
-                    app:backgroundTint="@color/white"
-                    app:cornerRadius="12dp"
-                    app:elevation="0dp" />
+                    android:text="@string/period_week" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnMonth"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.App.Button.Period"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="Месяц"
-                    android:textColor="@color/text_dark"
-                    android:textSize="12sp"
-                    app:backgroundTint="@color/white"
-                    app:cornerRadius="12dp"
-                    app:elevation="0dp" />
+                    android:text="@string/period_month" />
 
             </LinearLayout>
 
@@ -183,6 +150,7 @@
                         android:id="@+id/energyChart"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
+                        android:contentDescription="@string/cd_energy_chart"
                         android:padding="8dp" />
 
                     <ProgressBar
@@ -199,7 +167,7 @@
                         android:layout_gravity="center"
                         android:gravity="center"
                         android:padding="16dp"
-                        android:text="Нет данных за период"
+                        android:text="@string/energy_no_data"
                         android:textColor="@color/text_dark_muted"
                         android:textSize="14sp"
                         android:visibility="gone" />
@@ -221,7 +189,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Стоимость устройство считает по текущему тарифу."
+                android:text="@string/tariff_note"
                 android:textColor="@color/hint_on_violet"
                 android:textSize="12sp" />
 

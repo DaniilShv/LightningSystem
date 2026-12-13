@@ -40,6 +40,8 @@ import retrofit2.Response;
  */
 public class TariffActivity extends AppCompatActivity {
 
+    private static final String STATE_PERIOD = "selected_period";
+
     private enum Period {
         TODAY, WEEK, MONTH
     }
@@ -108,9 +110,31 @@ public class TariffActivity extends AppCompatActivity {
         btnWeek.setOnClickListener(v -> selectPeriod(Period.WEEK));
         btnMonth.setOnClickListener(v -> selectPeriod(Period.MONTH));
 
+        restorePeriod(savedInstanceState);
         updatePeriodButtons();
         loadSite();
         loadEnergy();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_PERIOD, selectedPeriod.name());
+    }
+
+    private void restorePeriod(Bundle savedInstanceState) {
+        if (savedInstanceState == null) {
+            return;
+        }
+        String saved = savedInstanceState.getString(STATE_PERIOD);
+        if (saved == null) {
+            return;
+        }
+        try {
+            selectedPeriod = Period.valueOf(saved);
+        } catch (IllegalArgumentException ignored) {
+            // Неизвестное значение — оставляем период по умолчанию.
+        }
     }
 
     private void loadSite() {
@@ -119,7 +143,7 @@ public class TariffActivity extends AppCompatActivity {
         }
         loading = true;
         setBusy(true);
-        tvStatus.setText("Загружаем тариф…");
+        tvStatus.setText(R.string.status_loading_tariff);
 
         api.getSite().enqueue(new Callback<SiteDto>() {
             @Override
@@ -133,10 +157,10 @@ public class TariffActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null) {
                     SiteDto site = response.body();
                     etTariff.setText(formatTariff(site.tariffRubPerKwh));
-                    tvStatus.setText("Объект: " + site.name
-                            + " · тариф " + formatTariff(site.tariffRubPerKwh) + " ₽/кВт·ч");
+                    tvStatus.setText(getString(R.string.site_status, site.name,
+                            formatTariff(site.tariffRubPerKwh)));
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(TariffActivity.this, response));
                 }
             }
 
@@ -147,7 +171,7 @@ public class TariffActivity extends AppCompatActivity {
                     return;
                 }
                 setBusy(false);
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(TariffActivity.this, error));
             }
         });
     }
@@ -159,7 +183,7 @@ public class TariffActivity extends AppCompatActivity {
 
         String raw = etTariff.getText().toString().trim().replace(',', '.');
         if (raw.isEmpty()) {
-            tvStatus.setText("Введите тариф");
+            tvStatus.setText(R.string.error_tariff_empty);
             return;
         }
 
@@ -167,18 +191,18 @@ public class TariffActivity extends AppCompatActivity {
         try {
             tariff = Double.parseDouble(raw);
         } catch (NumberFormatException error) {
-            tvStatus.setText("Тариф должен быть числом, например 5.50");
+            tvStatus.setText(R.string.error_tariff_number);
             return;
         }
 
         if (tariff < 0) {
-            tvStatus.setText("Тариф не может быть отрицательным");
+            tvStatus.setText(R.string.error_tariff_negative);
             return;
         }
 
         saving = true;
         setBusy(true);
-        tvStatus.setText("Сохраняем тариф…");
+        tvStatus.setText(R.string.status_saving_tariff);
 
         api.updateSite(new SiteUpdateRequest(tariff)).enqueue(new Callback<SiteDto>() {
             @Override
@@ -192,13 +216,14 @@ public class TariffActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null) {
                     SiteDto site = response.body();
                     etTariff.setText(formatTariff(site.tariffRubPerKwh));
-                    tvStatus.setText("Тариф сохранён: "
-                            + formatTariff(site.tariffRubPerKwh) + " ₽/кВт·ч");
-                    Toast.makeText(TariffActivity.this, "Тариф сохранён", Toast.LENGTH_SHORT).show();
+                    tvStatus.setText(getString(R.string.tariff_saved,
+                            formatTariff(site.tariffRubPerKwh)));
+                    Toast.makeText(TariffActivity.this,
+                            R.string.toast_tariff_saved, Toast.LENGTH_SHORT).show();
                     // Стоимость пересчитывает устройство, поэтому обновляем график.
                     loadEnergy();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(TariffActivity.this, response));
                 }
             }
 
@@ -209,7 +234,7 @@ public class TariffActivity extends AppCompatActivity {
                     return;
                 }
                 setBusy(false);
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(TariffActivity.this, error));
             }
         });
     }
@@ -269,7 +294,7 @@ public class TariffActivity extends AppCompatActivity {
                         if (response.isSuccessful() && response.body() != null) {
                             showEnergy(response.body());
                         } else {
-                            showEnergyError(ApiErrors.message(response));
+                            showEnergyError(ApiErrors.message(TariffActivity.this, response));
                         }
                     }
 
@@ -281,7 +306,7 @@ public class TariffActivity extends AppCompatActivity {
                         }
                         energyProgress.setVisibility(View.GONE);
                         setPeriodButtonsEnabled(true);
-                        showEnergyError(ApiErrors.message(error));
+                        showEnergyError(ApiErrors.message(TariffActivity.this, error));
                     }
                 });
     }
@@ -292,7 +317,7 @@ public class TariffActivity extends AppCompatActivity {
             energyChart.setData(null, report.bucket);
             energyChart.setVisibility(View.INVISIBLE);
             tvTotal.setText("");
-            tvEmpty.setText("Нет данных за период");
+            tvEmpty.setText(R.string.energy_no_data);
             tvEmpty.setVisibility(View.VISIBLE);
             return;
         }
@@ -303,10 +328,10 @@ public class TariffActivity extends AppCompatActivity {
 
         // В учебной эмуляции энергии мало, поэтому маленькие значения показываем в Вт·ч.
         if (report.totalKwh < 1) {
-            tvTotal.setText(String.format(Locale.ROOT, "Итого: %.1f Вт·ч · %.2f ₽",
+            tvTotal.setText(getString(R.string.energy_total_wh,
                     report.totalKwh * 1000, report.totalCostRub));
         } else {
-            tvTotal.setText(String.format(Locale.ROOT, "Итого: %.2f кВт·ч · %.2f ₽",
+            tvTotal.setText(getString(R.string.energy_total_kwh,
                     report.totalKwh, report.totalCostRub));
         }
     }
@@ -315,7 +340,7 @@ public class TariffActivity extends AppCompatActivity {
         energyChart.setData(null, "hour");
         energyChart.setVisibility(View.INVISIBLE);
         tvTotal.setText("");
-        tvEmpty.setText("Не удалось загрузить: " + message);
+        tvEmpty.setText(getString(R.string.energy_error, message));
         tvEmpty.setVisibility(View.VISIBLE);
     }
 
@@ -348,6 +373,6 @@ public class TariffActivity extends AppCompatActivity {
 
     private String formatTariff(double value) {
         // В API тариф — число с плавающей точкой. Для денег показываем два знака.
-        return String.format(Locale.ROOT, "%.2f", value);
+        return String.format(Locale.getDefault(), "%.2f", value);
     }
 }

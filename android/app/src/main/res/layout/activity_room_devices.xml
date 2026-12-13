@@ -5,20 +5,15 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/violet"
     android:orientation="vertical"
     tools:context=".RoomDevicesActivity">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
+        style="@style/Widget.App.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        app:navigationContentDescription="Назад"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        app:navigationIconTint="@color/text_on_violet"
-        app:subtitleTextColor="@color/hint_on_violet"
-        app:title="Настройка устройств"
-        app:titleTextColor="@color/text_on_violet" />
+        app:title="@string/title_devices" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -31,7 +26,7 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:horizontalSpacing="4dp"
-            android:numColumns="2"
+            android:numColumns="@integer/grid_columns"
             android:padding="8dp"
             android:stretchMode="columnWidth"
             android:verticalSpacing="4dp" />
@@ -41,6 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:indeterminateTint="@color/text_on_violet"
             android:visibility="gone" />
     </FrameLayout>
 
@@ -62,7 +58,7 @@
         android:paddingTop="2dp"
         android:paddingEnd="16dp"
         android:paddingBottom="12dp"
-        android:text="«+» — привязать лампу или датчик. Долгое нажатие — переименовать или отвязать."
+        android:text="@string/devices_hint"
         android:textColor="@color/hint_on_violet"
         android:textSize="12sp" />
 

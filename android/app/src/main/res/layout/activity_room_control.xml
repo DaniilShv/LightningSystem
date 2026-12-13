@@ -5,20 +5,15 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/violet"
     android:orientation="vertical"
     tools:context=".RoomControlActivity">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
+        style="@style/Widget.App.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        app:navigationContentDescription="Назад"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        app:navigationIconTint="@color/text_on_violet"
-        app:subtitleTextColor="@color/hint_on_violet"
-        app:title="Настройка света"
-        app:titleTextColor="@color/text_on_violet" />
+        app:title="@string/title_light" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -50,7 +45,7 @@
                     android:layout_width="90dp"
                     android:layout_height="90dp"
                     android:layout_gravity="center"
-                    android:contentDescription="Лампа"
+                    android:contentDescription="@string/cd_lamp"
                     android:src="@drawable/ic_bulb" />
             </FrameLayout>
 
@@ -64,17 +59,12 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPower"
-                style="@style/Widget.Material3.Button"
+                style="@style/Widget.App.Button.White"
                 android:layout_width="180dp"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:layout_marginTop="12dp"
-                android:text="Включить"
-                android:textColor="@color/text_dark"
-                android:textSize="15sp"
-                app:backgroundTint="@color/white"
-                app:cornerRadius="14dp"
-                app:elevation="0dp" />
+                android:text="@string/action_turn_on" />
 
             <CheckBox
                 android:id="@+id/cbAutoMode"
@@ -82,7 +72,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
                 android:buttonTint="@color/text_on_violet"
-                android:text="Авто режим"
+                android:text="@string/label_auto_mode"
                 android:textColor="@color/text_on_violet"
                 android:textSize="16sp" />
 
@@ -91,7 +81,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:buttonTint="@color/text_on_violet"
-                android:text="Циркадный оттенок"
+                android:text="@string/label_circadian"
                 android:textColor="@color/text_on_violet"
                 android:textSize="16sp" />
 
@@ -107,7 +97,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:letterSpacing="0.08"
-                    android:text="ЯРКОСТЬ"
+                    android:text="@string/label_brightness"
                     android:textColor="@color/text_on_violet"
                     android:textSize="14sp" />
 
@@ -115,7 +105,7 @@
                     android:id="@+id/tvBrightnessValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="0%"
+                    android:text="@string/percent_zero"
                     android:textColor="@color/text_on_violet"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -125,9 +115,10 @@
                 android:id="@+id/sbBrightness"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:contentDescription="@string/cd_brightness"
                 android:max="100"
                 android:progress="0"
-                android:progressBackgroundTint="#66FFFFFF"
+                android:progressBackgroundTint="#B3FFFFFF"
                 android:progressTint="@color/white"
                 android:thumbTint="@color/white" />
 
@@ -136,22 +127,22 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:letterSpacing="0.08"
-                    android:text="ТЕПЛО"
+                    android:text="@string/label_color_temp"
                     android:textColor="@color/text_on_violet"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/tvColorTempValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="4000 K"
+                    android:text="@string/kelvin_default"
                     android:textColor="@color/text_on_violet"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -161,9 +152,10 @@
                 android:id="@+id/sbWarmth"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:contentDescription="@string/cd_color_temp"
                 android:max="100"
                 android:progress="34"
-                android:progressBackgroundTint="#66FFFFFF"
+                android:progressBackgroundTint="#B3FFFFFF"
                 android:progressTint="@color/white"
                 android:thumbTint="@color/white" />
 
@@ -173,6 +165,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:layout_marginTop="16dp"
+                android:indeterminateTint="@color/text_on_violet"
                 android:visibility="gone" />
 
             <TextView
@@ -180,7 +173,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:textColor="#FFFFE3E3"
+                android:textColor="@color/text_on_violet"
                 android:textSize="14sp" />
 
         </LinearLayout>

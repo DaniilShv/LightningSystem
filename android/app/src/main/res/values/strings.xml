@@ -1,3 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ApplicationLightingControl</string>
+    <string name="app_name">Управление светом</string>
+
+    <!-- Общие действия -->
+    <string name="action_back">Назад</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_create">Создать</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_edit">Редактировать</string>
+    <string name="action_rename">Переименовать</string>
+    <string name="action_unbind">Отвязать</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_ok">Понятно</string>
+    <string name="action_connect">Подключиться</string>
+    <string name="action_continue">Продолжить</string>
+    <string name="action_reconnect">Подключиться заново</string>
+
+    <!-- Подписи и подсказки -->
+    <string name="logo_title" translatable="false">Lighting\ncontrol</string>
+    <string name="cd_lamp">Лампа</string>
+    <string name="cd_add">Добавить</string>
+    <string name="plus_sign" translatable="false">+</string>
+    <string name="cd_energy_chart">График расхода энергии за выбранный период</string>
+    <string name="hint_room_name">Название комнаты</string>
+    <string name="hint_lamp_name">Название лампы</string>
+    <string name="hint_sensor_name">Название датчика</string>
+    <string name="hint_target_lux">Целевая освещённость, люкс</string>
+
+    <!-- Экран подключения -->
+    <string name="title_connection">Подключение к устройству</string>
+    <string name="connection_intro">Для подключения укажите адрес устройства и API-ключ.</string>
+    <string name="hint_address">IP-адрес с портом, например 192.168.0.108:8000</string>
+    <string name="hint_api_key">API-ключ</string>
+    <string name="status_checking_device">Проверяем устройство…</string>
+    <string name="status_connected">Подключено: %1$s (%2$s)</string>
+    <string name="toast_connected">Подключено: %1$s</string>
+    <string name="error_address_empty">Введите адрес устройства</string>
+    <string name="error_api_key">Неверный API-ключ</string>
+    <string name="error_api_key_invalid">Неверный API-ключ. Проверьте ключ устройства.</string>
+
+    <!-- Главное меню -->
+    <string name="title_main_menu">Главное меню</string>
+    <string name="menu_rooms">Настройка комнат</string>
+    <string name="menu_tariff">Тариф</string>
+
+    <!-- Комнаты -->
+    <string name="title_rooms">Комнаты</string>
+    <string name="menu_connection">Подключение</string>
+    <string name="rooms_hint">«+» — создать комнату. Долгое нажатие на комнату — редактировать или удалить.</string>
+    <string name="rooms_count">Комнат: %1$d</string>
+    <string name="error_api_key_settings">Неверный API-ключ. Откройте настройки подключения.</string>
+    <string name="dialog_new_room">Новая комната</string>
+    <string name="dialog_edit_room">Редактировать комнату</string>
+    <string name="dialog_delete_room_title">Удалить комнату?</string>
+    <string name="dialog_delete_room_message">«%1$s» будет удалена. Лампы и датчик освободятся.</string>
+    <string name="target_lux_hint">Освещённость, которую авторежим держит с помощью датчика. Обычно 300 лк.</string>
+    <string name="error_room_name_empty">Введите название комнаты</string>
+    <string name="error_target_lux_empty">Введите целевую освещённость</string>
+    <string name="error_target_lux_number">Освещённость должна быть числом</string>
+    <string name="error_target_lux_positive">Освещённость должна быть больше нуля</string>
+    <string name="status_saving_room">Сохраняем комнату…</string>
+    <string name="status_creating_room">Создаём комнату…</string>
+    <string name="status_deleting_room">Удаляем комнату…</string>
+    <string name="toast_room_saved">Комната сохранена</string>
+    <string name="toast_room_created">Комната «%1$s» создана</string>
+    <string name="toast_room_deleted">Комната удалена</string>
+
+    <!-- Состояние комнаты и устройств -->
+    <string name="state_on">включено</string>
+    <string name="state_off">выключено</string>
+    <string name="mode_auto">авто</string>
+    <string name="mode_manual">вручную</string>
+    <string name="room_state_power_mode">%1$s · %2$s</string>
+    <string name="room_state_power_brightness_mode">%1$s · %2$d%% · %3$s</string>
+    <string name="lamp_off">выключен</string>
+    <string name="lamp_power">%1$d%% · %2$.1f Вт</string>
+    <string name="sensor_name">Датчик %1$d</string>
+    <string name="sensor_state_offline">датчик · оффлайн</string>
+    <string name="sensor_state_no_readings">датчик · нет показаний</string>
+    <string name="sensor_state_lux">датчик · %1$d lx</string>
+    <string name="sensor_state_lux_cct">датчик · %1$d lx · %2$d K</string>
+    <string name="sensor_lux_value">%1$d lx</string>
+
+    <!-- Устройства комнаты -->
+    <string name="title_devices">Настройка устройств</string>
+    <string name="devices_hint">«+» — привязать лампу или датчик. Долгое нажатие — переименовать или отвязать.</string>
+    <string name="error_room_not_found">Комната не найдена</string>
+    <string name="toast_room_loading">Подождите, комната ещё загружается</string>
+    <string name="dialog_add_device">Что добавить?</string>
+    <string name="device_light">Источник света</string>
+    <string name="device_sensor">Датчик</string>
+    <string name="dialog_sensor_exists_title">Датчик уже есть</string>
+    <string name="dialog_sensor_exists_message">К комнате можно привязать только один датчик. Сначала отвяжите текущий долгим нажатием.</string>
+    <string name="status_search_lamps">Ищем свободные лампы…</string>
+    <string name="status_search_sensors">Ищем свободные датчики…</string>
+    <string name="toast_no_free_lamps">Свободных ламп нет</string>
+    <string name="toast_no_free_sensors">Свободных датчиков нет</string>
+    <string name="dialog_choose_lamp">Выберите лампу</string>
+    <string name="dialog_choose_sensor">Выберите датчик</string>
+    <string name="status_binding_lamp">Привязываем лампу…</string>
+    <string name="status_binding_sensor">Привязываем датчик…</string>
+    <string name="toast_lamp_bound">Лампа «%1$s» привязана</string>
+    <string name="toast_sensor_bound">Датчик «%1$s» привязан</string>
+    <string name="sensor_status_online">онлайн</string>
+    <string name="sensor_status_offline">оффлайн</string>
+    <string name="sensor_dialog_message">Статус: %1$s\nОсвещённость: %2$s\nОттенок: %3$s</string>
+    <string name="value_none">—</string>
+    <string name="status_renaming_lamp">Переименовываем лампу…</string>
+    <string name="status_renaming_sensor">Переименовываем датчик…</string>
+    <string name="toast_lamp_renamed">Лампа переименована</string>
+    <string name="toast_sensor_renamed">Датчик переименован</string>
+    <string name="dialog_rename_lamp">Переименовать лампу</string>
+    <string name="dialog_rename_sensor">Переименовать датчик</string>
+    <string name="error_name_empty">Введите название</string>
+    <string name="dialog_unbind_lamp_title">Отвязать лампу?</string>
+    <string name="dialog_unbind_lamp_message">«%1$s» будет отвязана от комнаты.</string>
+    <string name="dialog_unbind_sensor_title">Отвязать датчик?</string>
+    <string name="dialog_unbind_sensor_message">Датчик будет отвязан. Если комната в авторежиме, она перейдёт в ручной.</string>
+    <string name="status_unbinding_lamp">Отвязываем лампу…</string>
+    <string name="status_unbinding_sensor">Отвязываем датчик…</string>
+    <string name="toast_lamp_unbound">Лампа отвязана</string>
+    <string name="toast_sensor_unbound">Датчик отвязан</string>
+
+    <!-- Настройка света -->
+    <string name="title_light">Настройка света</string>
+    <string name="action_turn_on">Включить</string>
+    <string name="action_turn_off">Выключить</string>
+    <string name="label_auto_mode">Авторежим</string>
+    <string name="label_auto_mode_unavailable">Авторежим (нужен датчик онлайн)</string>
+    <string name="label_circadian">Циркадный оттенок</string>
+    <string name="label_brightness">ЯРКОСТЬ</string>
+    <string name="label_color_temp">ЦВЕТОВАЯ ТЕМПЕРАТУРА</string>
+    <string name="error_auto_unavailable">Авторежим недоступен: нужен датчик онлайн</string>
+    <string name="percent_format">%1$d%%</string>
+    <string name="percent_zero">0%</string>
+    <string name="kelvin_format">%1$d K</string>
+    <string name="kelvin_default">4000 K</string>
+    <string name="cd_brightness">Яркость</string>
+    <string name="cd_color_temp">Цветовая температура</string>
+
+    <!-- Тариф и энергия -->
+    <string name="title_tariff">Тариф</string>
+    <string name="tariff_heading">Тариф за электричество</string>
+    <string name="hint_tariff">5,50</string>
+    <string name="tariff_unit">₽ за кВт·ч</string>
+    <string name="status_loading_tariff">Загружаем тариф…</string>
+    <string name="site_status">Объект: %1$s · тариф %2$s ₽/кВт·ч</string>
+    <string name="status_saving_tariff">Сохраняем тариф…</string>
+    <string name="tariff_saved">Тариф сохранён: %1$s ₽/кВт·ч</string>
+    <string name="toast_tariff_saved">Тариф сохранён</string>
+    <string name="error_tariff_empty">Введите тариф</string>
+    <string name="error_tariff_number">Тариф должен быть числом, например 5,50</string>
+    <string name="error_tariff_negative">Тариф не может быть отрицательным</string>
+    <string name="energy_heading">Энергия</string>
+    <string name="period_today">Сегодня</string>
+    <string name="period_week">Неделя</string>
+    <string name="period_month">Месяц</string>
+    <string name="energy_no_data">Нет данных за период</string>
+    <string name="energy_error">Не удалось загрузить: %1$s</string>
+    <string name="energy_total_wh">Итого: %1$.1f Вт·ч · %2$.2f ₽</string>
+    <string name="energy_total_kwh">Итого: %1$.2f кВт·ч · %2$.2f ₽</string>
+    <string name="tariff_note">Стоимость устройство считает по текущему тарифу.</string>
+
+    <!-- Ошибки API -->
+    <string name="error_not_found">Объект не найден на устройстве</string>
+    <string name="error_conflict">Действие запрещено: проверьте датчик и режим</string>
+    <string name="error_rejected">Устройство отклонило значение</string>
+    <string name="error_http">Ошибка устройства: HTTP %1$d</string>
+    <string name="error_no_connection">Нет связи с устройством. Проверьте адрес и Wi-Fi.</string>
 </resources>

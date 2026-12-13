@@ -102,7 +102,8 @@ public class RoomControlActivity extends AppCompatActivity {
         setContentView(R.layout.activity_room_control);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.ime());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
@@ -206,7 +207,7 @@ public class RoomControlActivity extends AppCompatActivity {
                 cbAutoMode.setChecked(false);
                 updatingUi = false;
                 setBrightnessEnabled(true);
-                tvStatus.setText("Авто-режим недоступен: нужен датчик онлайн");
+                tvStatus.setText(R.string.error_auto_unavailable);
                 return;
             }
             // В авто-режиме яркость задаёт датчик, ползунок сразу блокируем.
@@ -250,10 +251,10 @@ public class RoomControlActivity extends AppCompatActivity {
                     tvStatus.setText("");
                 } else if (response.code() == 404) {
                     Toast.makeText(RoomControlActivity.this,
-                            "Комната не найдена", Toast.LENGTH_SHORT).show();
+                            R.string.error_room_not_found, Toast.LENGTH_SHORT).show();
                     finish();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomControlActivity.this, response));
                 }
             }
 
@@ -264,7 +265,7 @@ public class RoomControlActivity extends AppCompatActivity {
                     return;
                 }
                 progress.setVisibility(View.GONE);
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomControlActivity.this, error));
             }
         });
     }
@@ -272,7 +273,7 @@ public class RoomControlActivity extends AppCompatActivity {
     private void applyRoom(RoomDto room) {
         updatingUi = true;
         toolbar.setSubtitle(room.name);
-        btnPower.setText(room.isOn ? "Выключить" : "Включить");
+        btnPower.setText(room.isOn ? R.string.action_turn_off : R.string.action_turn_on);
         tvRoomState.setText(stateText(room));
 
         if (!brightnessDragging) {
@@ -291,8 +292,8 @@ public class RoomControlActivity extends AppCompatActivity {
         cbAutoMode.setEnabled(autoAvailable);
         cbAutoMode.setAlpha(autoAvailable ? 1f : 0.5f);
         cbAutoMode.setText(autoAvailable
-                ? "Авто режим"
-                : "Авто режим (нужен датчик онлайн)");
+                ? R.string.label_auto_mode
+                : R.string.label_auto_mode_unavailable);
 
         setBrightnessEnabled(!"auto".equals(room.mode));
         updateBrightnessLabel(sbBrightness.getProgress());
@@ -320,7 +321,7 @@ public class RoomControlActivity extends AppCompatActivity {
                     applyRoom(response.body());
                     tvStatus.setText("");
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomControlActivity.this, response));
                     loadRoom();
                 }
             }
@@ -332,7 +333,7 @@ public class RoomControlActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomControlActivity.this, error));
                 loadRoom();
             }
         });
@@ -350,7 +351,7 @@ public class RoomControlActivity extends AppCompatActivity {
                     applyRoom(response.body());
                     tvStatus.setText("");
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomControlActivity.this, response));
                     loadRoom();
                 }
             }
@@ -360,7 +361,7 @@ public class RoomControlActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomControlActivity.this, error));
                 loadRoom();
             }
         });
@@ -376,11 +377,11 @@ public class RoomControlActivity extends AppCompatActivity {
     }
 
     private void updateBrightnessLabel(int percent) {
-        tvBrightnessValue.setText(percent + "%");
+        tvBrightnessValue.setText(getString(R.string.percent_format, percent));
     }
 
     private void updateColorLabel(int kelvin) {
-        tvColorTempValue.setText(kelvin + " K");
+        tvColorTempValue.setText(getString(R.string.kelvin_format, kelvin));
     }
 
     private void updateColorPreview(int kelvin, boolean isOn) {
@@ -400,9 +401,10 @@ public class RoomControlActivity extends AppCompatActivity {
     }
 
     private String stateText(RoomDto room) {
-        String power = room.isOn ? "включено" : "выключено";
-        String mode = "auto".equals(room.mode) ? "авто" : "вручную";
-        return power + " · " + mode;
+        String power = getString(room.isOn ? R.string.state_on : R.string.state_off);
+        String mode = getString(
+                "auto".equals(room.mode) ? R.string.mode_auto : R.string.mode_manual);
+        return getString(R.string.room_state_power_mode, power, mode);
     }
 
     private int kelvinForProgress(int progress) {

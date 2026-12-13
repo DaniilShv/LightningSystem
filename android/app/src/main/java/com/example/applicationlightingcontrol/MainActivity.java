@@ -46,14 +46,14 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateStartButtons() {
         if (settings.hasAddress()) {
-            btnMainAction.setText("Продолжить");
+            btnMainAction.setText(R.string.action_continue);
             btnMainAction.setOnClickListener(v ->
                     startActivity(new Intent(MainActivity.this, MenuActivity.class)));
             btnReconnect.setVisibility(View.VISIBLE);
             btnReconnect.setOnClickListener(v ->
                     startActivity(new Intent(MainActivity.this, ConnectingDevice.class)));
         } else {
-            btnMainAction.setText("Подключиться");
+            btnMainAction.setText(R.string.action_connect);
             btnMainAction.setOnClickListener(v ->
                     startActivity(new Intent(MainActivity.this, ConnectingDevice.class)));
             btnReconnect.setVisibility(View.GONE);

@@ -11,7 +11,6 @@ import com.example.applicationlightingcontrol.network.dto.RoomDto;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Сетка комнат. Нулевая ячейка — карточка «+», остальные — комнаты.
@@ -21,10 +20,12 @@ public class RoomAdapter extends BaseAdapter {
     private static final int TYPE_ADD = 0;
     private static final int TYPE_ROOM = 1;
 
+    private final Context context;
     private final LayoutInflater inflater;
     private List<RoomDto> rooms = new ArrayList<>();
 
     public RoomAdapter(Context context) {
+        this.context = context;
         inflater = LayoutInflater.from(context);
     }
 
@@ -87,12 +88,13 @@ public class RoomAdapter extends BaseAdapter {
     }
 
     private String describeState(RoomDto room) {
-        String power = room.isOn ? "включено" : "выключено";
-        String mode = "auto".equals(room.mode) ? "авто" : "вручную";
+        String power = context.getString(room.isOn ? R.string.state_on : R.string.state_off);
+        String mode = context.getString(
+                "auto".equals(room.mode) ? R.string.mode_auto : R.string.mode_manual);
         if (room.isOn) {
-            return String.format(Locale.ROOT, "%s · %d%% · %s",
+            return context.getString(R.string.room_state_power_brightness_mode,
                     power, Math.round(room.brightness), mode);
         }
-        return power + " · " + mode;
+        return context.getString(R.string.room_state_power_mode, power, mode);
     }
 }

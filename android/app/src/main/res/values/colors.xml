@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="violet">#946C9D</color>
-    <color name="textCollor">#fff</color>
+    <color name="violet_dark">#FF6B4A73</color>
 
-    <!-- Черновой эскиз: фиолетовый фон, белые карточки, тёмный текст. -->
+    <!-- Чёрный эскиз: фиолетовый фон, белые карточки, тёмный текст. -->
     <color name="text_dark">#FF1B1B1B</color>
     <color name="text_dark_muted">#FF4A4A4A</color>
-    <color name="text_on_violet">#FF1B1B1B</color>
-    <color name="hint_on_violet">#CC1B1B1B</color>
+    <!-- На фиолетовом фоне обычный #1B1B1B даёт контраст около 4:1,
+         поэтому текст и подсказки делаем почти чёрными (больше 4.5:1). -->
+    <color name="text_on_violet">#FF0A0A0A</color>
+    <color name="hint_on_violet">#FF000000</color>
+    <color name="hint_on_white">#FF6B6B6B</color>
     <color name="card_lamp">#FFCDEBD3</color>
     <color name="card_sensor">#FFF8CFC9</color>
     <color name="card_off">#FFEF9A9A</color>

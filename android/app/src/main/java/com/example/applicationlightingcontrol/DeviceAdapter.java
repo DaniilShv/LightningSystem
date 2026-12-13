@@ -15,7 +15,6 @@ import com.example.applicationlightingcontrol.network.dto.SensorDto;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Сетка устройств комнаты: «+», затем лампы, затем датчик (если привязан).
@@ -114,7 +113,7 @@ public class DeviceAdapter extends BaseAdapter {
             SensorDto sensor = room.sensor;
             name.setText(room.sensor.name != null && !room.sensor.name.isEmpty()
                     ? room.sensor.name
-                    : "Датчик " + sensor.id);
+                    : context.getString(R.string.sensor_name, sensor.id));
             subtitle.setText(describeSensor(sensor));
             boolean offline = "offline".equals(sensor.status);
             card.setCardBackgroundColor(ContextCompat.getColor(context,
@@ -124,9 +123,9 @@ public class DeviceAdapter extends BaseAdapter {
             name.setText(lamp.name);
             boolean off = lamp.brightness <= 0;
             if (off) {
-                subtitle.setText("выключен");
+                subtitle.setText(R.string.lamp_off);
             } else {
-                subtitle.setText(String.format(Locale.ROOT, "%d%% · %.1f Вт",
+                subtitle.setText(context.getString(R.string.lamp_power,
                         Math.round(lamp.brightness), lamp.powerW));
             }
             card.setCardBackgroundColor(ContextCompat.getColor(context,
@@ -137,14 +136,15 @@ public class DeviceAdapter extends BaseAdapter {
 
     private String describeSensor(SensorDto sensor) {
         if ("offline".equals(sensor.status)) {
-            return "датчик · оффлайн";
+            return context.getString(R.string.sensor_state_offline);
         }
         if (sensor.lux == null) {
-            return "датчик · нет показаний";
+            return context.getString(R.string.sensor_state_no_readings);
         }
-        String text = String.format(Locale.ROOT, "датчик · %d lx", Math.round(sensor.lux));
+        String text = context.getString(R.string.sensor_state_lux, Math.round(sensor.lux));
         if (sensor.cct != null) {
-            text = text + " · " + sensor.cct + " K";
+            text = context.getString(R.string.sensor_state_lux_cct,
+                    Math.round(sensor.lux), sensor.cct);
         }
         return text;
     }

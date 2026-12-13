@@ -1,5 +1,8 @@
 package com.example.applicationlightingcontrol.network;
 
+import android.content.Context;
+
+import com.example.applicationlightingcontrol.R;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -12,10 +15,10 @@ public final class ApiErrors {
     private ApiErrors() {
     }
 
-    public static String message(Response<?> response) {
+    public static String message(Context context, Response<?> response) {
         // 401 поясняем по-своему: текст устройства на английском и не всегда понятен.
         if (response.code() == 401) {
-            return "Неверный API-ключ";
+            return context.getString(R.string.error_api_key);
         }
 
         // Устройство присылает {"detail": "..."} — показываем его текст как есть.
@@ -26,18 +29,18 @@ public final class ApiErrors {
 
         switch (response.code()) {
             case 404:
-                return "Объект не найден на устройстве";
+                return context.getString(R.string.error_not_found);
             case 409:
-                return "Действие запрещено: проверьте датчик и режим";
+                return context.getString(R.string.error_conflict);
             case 422:
-                return "Устройство отклонило значение";
+                return context.getString(R.string.error_rejected);
             default:
-                return "Ошибка устройства: HTTP " + response.code();
+                return context.getString(R.string.error_http, response.code());
         }
     }
 
-    public static String message(Throwable error) {
-        return "Нет связи с устройством. Проверьте адрес и Wi-Fi.";
+    public static String message(Context context, Throwable error) {
+        return context.getString(R.string.error_no_connection);
     }
 
     /**

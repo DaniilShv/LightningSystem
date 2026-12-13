@@ -1,7 +1,7 @@
 package com.example.applicationlightingcontrol;
 
 import android.content.Intent;
-import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -13,6 +13,7 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -46,7 +47,8 @@ public class ConnectingDevice extends AppCompatActivity {
         setContentView(R.layout.activity_connecting_device);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.ime());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
@@ -72,7 +74,7 @@ public class ConnectingDevice extends AppCompatActivity {
         String apiKey = etApiKey.getText().toString().trim();
 
         if (address.isEmpty()) {
-            showError("Введите адрес устройства");
+            showError(getString(R.string.error_address_empty));
             return;
         }
 
@@ -85,7 +87,7 @@ public class ConnectingDevice extends AppCompatActivity {
         }
 
         setLoading(true);
-        showInfo("Проверяем устройство…");
+        showInfo(getString(R.string.status_checking_device));
         Log.i("LightingClient", "Базовый адрес: " + baseUrl);
 
         LightingApi api = ApiClient.create(baseUrl, apiKey);
@@ -97,7 +99,7 @@ public class ConnectingDevice extends AppCompatActivity {
                 }
                 if (!response.isSuccessful() || response.body() == null) {
                     setLoading(false);
-                    showError(ApiErrors.message(response));
+                    showError(ApiErrors.message(ConnectingDevice.this, response));
                     return;
                 }
                 checkApiKey(api, address, apiKey, response.body());
@@ -110,7 +112,7 @@ public class ConnectingDevice extends AppCompatActivity {
                 }
                 Log.e("LightingClient", "health: " + error, error);
                 setLoading(false);
-                showError(ApiErrors.message(error));
+                showError(ApiErrors.message(ConnectingDevice.this, error));
             }
         });
     }
@@ -125,9 +127,10 @@ public class ConnectingDevice extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null && response.body().ok) {
                     settings.save(address, apiKey);
                     setLoading(false);
-                    showInfo("Подключено: " + health.name + " (" + health.runtime + ")");
+                    showInfo(getString(R.string.status_connected, health.name, health.runtime));
                     Toast.makeText(ConnectingDevice.this,
-                            "Подключено: " + health.name, Toast.LENGTH_SHORT).show();
+                            getString(R.string.toast_connected, health.name),
+                            Toast.LENGTH_SHORT).show();
 
                     Intent intent = new Intent(ConnectingDevice.this, MenuActivity.class);
                     intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -138,9 +141,9 @@ public class ConnectingDevice extends AppCompatActivity {
 
                 setLoading(false);
                 if (response.code() == 401) {
-                    showError("Неверный API-ключ. Проверьте ключ из device/.env.");
+                    showError(getString(R.string.error_api_key_invalid));
                 } else {
-                    showError(ApiErrors.message(response));
+                    showError(ApiErrors.message(ConnectingDevice.this, response));
                 }
             }
 
@@ -151,7 +154,7 @@ public class ConnectingDevice extends AppCompatActivity {
                 }
                 Log.e("LightingClient", "auth: " + error, error);
                 setLoading(false);
-                showError(ApiErrors.message(error));
+                showError(ApiErrors.message(ConnectingDevice.this, error));
             }
         });
     }
@@ -165,12 +168,14 @@ public class ConnectingDevice extends AppCompatActivity {
 
     private void showInfo(String message) {
         // Экран на фиолетовом фоне, поэтому обычный зелёный/красный здесь плохо читаются.
-        tvStatus.setTextColor(Color.WHITE);
+        tvStatus.setTypeface(null, Typeface.NORMAL);
+        tvStatus.setTextColor(ContextCompat.getColor(this, R.color.text_on_violet));
         tvStatus.setText(message);
     }
 
     private void showError(String message) {
-        tvStatus.setTextColor(Color.parseColor("#FFFFD7D7"));
+        tvStatus.setTypeface(null, Typeface.BOLD);
+        tvStatus.setTextColor(ContextCompat.getColor(this, R.color.text_on_violet));
         tvStatus.setText(message);
     }
 }

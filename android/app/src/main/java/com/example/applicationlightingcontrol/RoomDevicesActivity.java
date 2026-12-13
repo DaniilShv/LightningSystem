@@ -1,10 +1,10 @@
 package com.example.applicationlightingcontrol;
 
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputFilter;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.GridView;
@@ -27,11 +27,11 @@ import com.example.applicationlightingcontrol.network.dto.RoomDto;
 import com.example.applicationlightingcontrol.network.dto.SensorDto;
 import com.example.applicationlightingcontrol.network.dto.UpdateNameRequest;
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import retrofit2.Call;
@@ -48,6 +48,8 @@ public class RoomDevicesActivity extends AppCompatActivity {
     public static final String EXTRA_ROOM_NAME = "room_name";
 
     private static final long POLL_MS = 2000;
+    /** Ограничение API: имя лампы или датчика — от 1 до 50 символов. */
+    private static final int MAX_NAME_LENGTH = 50;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable pollTask = new Runnable() {
@@ -176,10 +178,10 @@ public class RoomDevicesActivity extends AppCompatActivity {
                     applyRoom(response.body());
                 } else if (response.code() == 404) {
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Комната не найдена", Toast.LENGTH_SHORT).show();
+                            R.string.error_room_not_found, Toast.LENGTH_SHORT).show();
                     finish();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                 }
             }
 
@@ -190,7 +192,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                     return;
                 }
                 progress.setVisibility(View.GONE);
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
             }
         });
     }
@@ -243,16 +245,16 @@ public class RoomDevicesActivity extends AppCompatActivity {
 
     private void showAddDeviceDialog() {
         if (room == null) {
-            Toast.makeText(this, "Подождите, комната ещё загружается", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_room_loading, Toast.LENGTH_SHORT).show();
             return;
         }
 
         List<String> options = new ArrayList<>();
-        options.add("Источник света");
-        options.add("Датчик");
+        options.add(getString(R.string.device_light));
+        options.add(getString(R.string.device_sensor));
 
-        new AlertDialog.Builder(this)
-                .setTitle("Что добавить?")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_add_device)
                 .setItems(options.toArray(new String[0]), (dialog, which) -> {
                     if (which == 0) {
                         chooseFreeLamp();
@@ -262,21 +264,20 @@ public class RoomDevicesActivity extends AppCompatActivity {
                         chooseFreeSensor();
                     }
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
     private void showSensorAlreadyBound() {
-        new AlertDialog.Builder(this)
-                .setTitle("Датчик уже есть")
-                .setMessage("К комнате можно привязать только один датчик. "
-                        + "Сначала отвяжите текущий долгим нажатием.")
-                .setPositiveButton("Понятно", null)
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_sensor_exists_title)
+                .setMessage(R.string.dialog_sensor_exists_message)
+                .setPositiveButton(R.string.action_ok, null)
                 .show();
     }
 
     private void chooseFreeLamp() {
-        tvStatus.setText("Ищем свободные лампы…");
+        tvStatus.setText(R.string.status_search_lamps);
         api.getLamps(true).enqueue(new Callback<List<LampDto>>() {
             @Override
             public void onResponse(Call<List<LampDto>> call, Response<List<LampDto>> response) {
@@ -284,7 +285,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                     return;
                 }
                 if (!response.isSuccessful() || response.body() == null) {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                     return;
                 }
                 tvStatus.setText("");
@@ -292,7 +293,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 final List<LampDto> lamps = response.body();
                 if (lamps.isEmpty()) {
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Свободных ламп нет", Toast.LENGTH_SHORT).show();
+                            R.string.toast_no_free_lamps, Toast.LENGTH_SHORT).show();
                     return;
                 }
 
@@ -301,10 +302,10 @@ public class RoomDevicesActivity extends AppCompatActivity {
                     names[i] = lamps.get(i).name;
                 }
 
-                new AlertDialog.Builder(RoomDevicesActivity.this)
-                        .setTitle("Выберите лампу")
+                new MaterialAlertDialogBuilder(RoomDevicesActivity.this)
+                        .setTitle(R.string.dialog_choose_lamp)
                         .setItems(names, (dialog, which) -> bindLamp(lamps.get(which)))
-                        .setNegativeButton("Отмена", null)
+                        .setNegativeButton(R.string.action_cancel, null)
                         .show();
             }
 
@@ -313,13 +314,13 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
             }
         });
     }
 
     private void chooseFreeSensor() {
-        tvStatus.setText("Ищем свободные датчики…");
+        tvStatus.setText(R.string.status_search_sensors);
         api.getSensors(true).enqueue(new Callback<List<SensorDto>>() {
             @Override
             public void onResponse(Call<List<SensorDto>> call, Response<List<SensorDto>> response) {
@@ -327,7 +328,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                     return;
                 }
                 if (!response.isSuccessful() || response.body() == null) {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                     return;
                 }
                 tvStatus.setText("");
@@ -335,7 +336,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 final List<SensorDto> sensors = response.body();
                 if (sensors.isEmpty()) {
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Свободных датчиков нет", Toast.LENGTH_SHORT).show();
+                            R.string.toast_no_free_sensors, Toast.LENGTH_SHORT).show();
                     return;
                 }
 
@@ -344,10 +345,10 @@ public class RoomDevicesActivity extends AppCompatActivity {
                     names[i] = sensors.get(i).name;
                 }
 
-                new AlertDialog.Builder(RoomDevicesActivity.this)
-                        .setTitle("Выберите датчик")
+                new MaterialAlertDialogBuilder(RoomDevicesActivity.this)
+                        .setTitle(R.string.dialog_choose_sensor)
                         .setItems(names, (dialog, which) -> bindSensor(sensors.get(which)))
-                        .setNegativeButton("Отмена", null)
+                        .setNegativeButton(R.string.action_cancel, null)
                         .show();
             }
 
@@ -356,7 +357,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
             }
         });
     }
@@ -366,7 +367,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Привязываем лампу…");
+        tvStatus.setText(R.string.status_binding_lamp);
 
         api.bindLamp(roomId, lamp.id).enqueue(new Callback<RoomDto>() {
             @Override
@@ -378,9 +379,10 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null) {
                     applyRoom(response.body());
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Лампа «" + lamp.name + "» привязана", Toast.LENGTH_SHORT).show();
+                            getString(R.string.toast_lamp_bound, lamp.name),
+                            Toast.LENGTH_SHORT).show();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                 }
             }
 
@@ -390,7 +392,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
             }
         });
     }
@@ -400,7 +402,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Привязываем датчик…");
+        tvStatus.setText(R.string.status_binding_sensor);
 
         api.bindSensor(roomId, sensor.id).enqueue(new Callback<RoomDto>() {
             @Override
@@ -412,9 +414,10 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null) {
                     applyRoom(response.body());
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Датчик «" + sensor.name + "» привязан", Toast.LENGTH_SHORT).show();
+                            getString(R.string.toast_sensor_bound, sensor.name),
+                            Toast.LENGTH_SHORT).show();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                 }
             }
 
@@ -424,29 +427,38 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
             }
         });
     }
 
     private void showSensorDialog(SensorDto sensor) {
-        String status = "offline".equals(sensor.status) ? "оффлайн" : "онлайн";
-        String lux = sensor.lux == null ? "—" : String.format(Locale.ROOT, "%d lx", Math.round(sensor.lux));
-        String cct = sensor.cct == null ? "—" : sensor.cct + " K";
+        String status = getString("offline".equals(sensor.status)
+                ? R.string.sensor_status_offline
+                : R.string.sensor_status_online);
+        String lux = sensor.lux == null
+                ? getString(R.string.value_none)
+                : getString(R.string.sensor_lux_value, Math.round(sensor.lux));
+        String cct = sensor.cct == null
+                ? getString(R.string.value_none)
+                : getString(R.string.kelvin_format, sensor.cct);
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(sensorName(sensor))
-                .setMessage("Статус: " + status + "\nОсвещённость: " + lux + "\nОттенок: " + cct)
-                .setPositiveButton("Закрыть", null)
+                .setMessage(getString(R.string.sensor_dialog_message, status, lux, cct))
+                .setPositiveButton(R.string.action_close, null)
                 .show();
     }
 
     private void showDeviceActionsDialog(int position) {
-        String[] actions = {"Переименовать", "Отвязать"};
+        String[] actions = {
+                getString(R.string.action_rename),
+                getString(R.string.action_unbind)
+        };
 
         if (adapter.isSensor(position)) {
             final SensorDto sensor = adapter.getSensor();
-            new AlertDialog.Builder(this)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle(sensorName(sensor))
                     .setItems(actions, (dialog, which) -> {
                         if (which == 0) {
@@ -455,11 +467,11 @@ public class RoomDevicesActivity extends AppCompatActivity {
                             showUnbindSensorDialog();
                         }
                     })
-                    .setNegativeButton("Отмена", null)
+                    .setNegativeButton(R.string.action_cancel, null)
                     .show();
         } else {
             final LampDto lamp = adapter.getLamp(position);
-            new AlertDialog.Builder(this)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle(lamp.name)
                     .setItems(actions, (dialog, which) -> {
                         if (which == 0) {
@@ -468,50 +480,56 @@ public class RoomDevicesActivity extends AppCompatActivity {
                             showUnbindLampDialog(lamp);
                         }
                     })
-                    .setNegativeButton("Отмена", null)
+                    .setNegativeButton(R.string.action_cancel, null)
                     .show();
         }
     }
 
     private void showRenameLampDialog(LampDto lamp) {
         EditText input = new EditText(this);
-        input.setHint("Название лампы");
+        input.setHint(R.string.hint_lamp_name);
         input.setSingleLine(true);
+        input.setFilters(new InputFilter[]{
+                new InputFilter.LengthFilter(MAX_NAME_LENGTH)});
         input.setText(lamp.name);
 
-        new AlertDialog.Builder(this)
-                .setTitle("Переименовать лампу")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_rename_lamp)
                 .setView(input)
-                .setPositiveButton("Сохранить", (dialog, which) -> {
+                .setPositiveButton(R.string.action_save, (dialog, which) -> {
                     String name = input.getText().toString().trim();
                     if (name.isEmpty()) {
-                        Toast.makeText(this, "Введите название", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.error_name_empty,
+                                Toast.LENGTH_SHORT).show();
                         return;
                     }
                     renameLamp(lamp, name);
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
     private void showRenameSensorDialog(SensorDto sensor) {
         EditText input = new EditText(this);
-        input.setHint("Название датчика");
+        input.setHint(R.string.hint_sensor_name);
         input.setSingleLine(true);
+        input.setFilters(new InputFilter[]{
+                new InputFilter.LengthFilter(MAX_NAME_LENGTH)});
         input.setText(sensorName(sensor));
 
-        new AlertDialog.Builder(this)
-                .setTitle("Переименовать датчик")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_rename_sensor)
                 .setView(input)
-                .setPositiveButton("Сохранить", (dialog, which) -> {
+                .setPositiveButton(R.string.action_save, (dialog, which) -> {
                     String name = input.getText().toString().trim();
                     if (name.isEmpty()) {
-                        Toast.makeText(this, "Введите название", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.error_name_empty,
+                                Toast.LENGTH_SHORT).show();
                         return;
                     }
                     renameSensor(sensor, name);
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
@@ -520,7 +538,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Переименовываем лампу…");
+        tvStatus.setText(R.string.status_renaming_lamp);
 
         api.renameLamp(lamp.id, new UpdateNameRequest(name)).enqueue(new Callback<LampDto>() {
             @Override
@@ -533,9 +551,9 @@ public class RoomDevicesActivity extends AppCompatActivity {
                     tvStatus.setText("");
                     loadRoom();
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Лампа переименована", Toast.LENGTH_SHORT).show();
+                            R.string.toast_lamp_renamed, Toast.LENGTH_SHORT).show();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                 }
             }
 
@@ -545,7 +563,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
             }
         });
     }
@@ -555,7 +573,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Переименовываем датчик…");
+        tvStatus.setText(R.string.status_renaming_sensor);
 
         api.renameSensor(sensor.id, new UpdateNameRequest(name)).enqueue(new Callback<SensorDto>() {
             @Override
@@ -569,9 +587,9 @@ public class RoomDevicesActivity extends AppCompatActivity {
                     tvStatus.setText("");
                     loadRoom();
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Датчик переименован", Toast.LENGTH_SHORT).show();
+                            R.string.toast_sensor_renamed, Toast.LENGTH_SHORT).show();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                 }
             }
 
@@ -581,7 +599,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
             }
         });
     }
@@ -591,24 +609,24 @@ public class RoomDevicesActivity extends AppCompatActivity {
             return sensor.name;
         }
         String cached = sensorNames.get(sensor.id);
-        return cached != null ? cached : "Датчик " + sensor.id;
+        return cached != null ? cached : getString(R.string.sensor_name, sensor.id);
     }
 
     private void showUnbindLampDialog(LampDto lamp) {
-        new AlertDialog.Builder(this)
-                .setTitle("Отвязать лампу?")
-                .setMessage("«" + lamp.name + "» будет отвязана от комнаты.")
-                .setPositiveButton("Отвязать", (dialog, which) -> unbindLamp(lamp))
-                .setNegativeButton("Отмена", null)
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_unbind_lamp_title)
+                .setMessage(getString(R.string.dialog_unbind_lamp_message, lamp.name))
+                .setPositiveButton(R.string.action_unbind, (dialog, which) -> unbindLamp(lamp))
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
     private void showUnbindSensorDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle("Отвязать датчик?")
-                .setMessage("Датчик будет отвязан. Если комната в авто-режиме, она перейдёт в ручной.")
-                .setPositiveButton("Отвязать", (dialog, which) -> unbindSensor())
-                .setNegativeButton("Отмена", null)
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_unbind_sensor_title)
+                .setMessage(R.string.dialog_unbind_sensor_message)
+                .setPositiveButton(R.string.action_unbind, (dialog, which) -> unbindSensor())
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
@@ -617,7 +635,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Отвязываем лампу…");
+        tvStatus.setText(R.string.status_unbinding_lamp);
 
         api.unbindLamp(roomId, lamp.id).enqueue(new Callback<RoomDto>() {
             @Override
@@ -629,9 +647,9 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null) {
                     applyRoom(response.body());
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Лампа отвязана", Toast.LENGTH_SHORT).show();
+                            R.string.toast_lamp_unbound, Toast.LENGTH_SHORT).show();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                     loadRoom();
                 }
             }
@@ -642,7 +660,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
                 loadRoom();
             }
         });
@@ -653,7 +671,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Отвязываем датчик…");
+        tvStatus.setText(R.string.status_unbinding_sensor);
 
         api.unbindSensor(roomId, room.sensor.id).enqueue(new Callback<RoomDto>() {
             @Override
@@ -665,9 +683,9 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null) {
                     applyRoom(response.body());
                     Toast.makeText(RoomDevicesActivity.this,
-                            "Датчик отвязан", Toast.LENGTH_SHORT).show();
+                            R.string.toast_sensor_unbound, Toast.LENGTH_SHORT).show();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, response));
                     loadRoom();
                 }
             }
@@ -678,7 +696,7 @@ public class RoomDevicesActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomDevicesActivity.this, error));
                 loadRoom();
             }
         });

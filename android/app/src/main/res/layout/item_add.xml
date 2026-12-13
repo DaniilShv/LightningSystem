@@ -17,9 +17,9 @@
             android:id="@+id/tvPlus"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:contentDescription="Добавить"
+            android:contentDescription="@string/cd_add"
             android:gravity="center"
-            android:text="+"
+            android:text="@string/plus_sign"
             android:textColor="@color/text_dark"
             android:textSize="42sp" />
 

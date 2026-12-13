@@ -1,10 +1,10 @@
 package com.example.applicationlightingcontrol;
 
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputFilter;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -28,6 +28,7 @@ import com.example.applicationlightingcontrol.network.dto.CreateRoomRequest;
 import com.example.applicationlightingcontrol.network.dto.RoomDto;
 import com.example.applicationlightingcontrol.network.dto.UpdateRoomRequest;
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +40,8 @@ import retrofit2.Response;
 public class RoomsActivity extends AppCompatActivity {
 
     private static final long REFRESH_MS = 2000;
+    /** Ограничение API: имя комнаты — от 1 до 50 символов. */
+    private static final int MAX_NAME_LENGTH = 50;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refreshTask = new Runnable() {
@@ -152,32 +155,38 @@ public class RoomsActivity extends AppCompatActivity {
 
     private void showAddRoomDialog() {
         EditText input = new EditText(this);
-        input.setHint("Название комнаты");
+        input.setHint(R.string.hint_room_name);
         input.setSingleLine(true);
+        input.setFilters(new InputFilter[]{
+                new InputFilter.LengthFilter(MAX_NAME_LENGTH)});
 
         int padding = (int) (20 * getResources().getDisplayMetrics().density);
         FrameLayout box = new FrameLayout(this);
         box.setPadding(padding, padding / 2, padding, 0);
         box.addView(input);
 
-        new AlertDialog.Builder(this)
-                .setTitle("Новая комната")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_new_room)
                 .setView(box)
-                .setPositiveButton("Создать", (dialog, which) -> {
+                .setPositiveButton(R.string.action_create, (dialog, which) -> {
                     String name = input.getText().toString().trim();
                     if (name.isEmpty()) {
-                        Toast.makeText(this, "Введите название комнаты", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.error_room_name_empty,
+                                Toast.LENGTH_SHORT).show();
                         return;
                     }
                     createRoom(name);
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
     private void showRoomActionsDialog(RoomDto room) {
-        String[] actions = {"Редактировать", "Удалить"};
-        new AlertDialog.Builder(this)
+        String[] actions = {
+                getString(R.string.action_edit),
+                getString(R.string.action_delete)
+        };
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(room.name)
                 .setItems(actions, (dialog, which) -> {
                     if (which == 0) {
@@ -186,7 +195,7 @@ public class RoomsActivity extends AppCompatActivity {
                         showDeleteRoomDialog(room);
                     }
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
@@ -194,19 +203,23 @@ public class RoomsActivity extends AppCompatActivity {
         int padding = (int) (20 * getResources().getDisplayMetrics().density);
 
         EditText nameInput = new EditText(this);
-        nameInput.setHint("Название комнаты");
+        nameInput.setHint(R.string.hint_room_name);
         nameInput.setSingleLine(true);
+        nameInput.setFilters(new InputFilter[]{
+                new InputFilter.LengthFilter(MAX_NAME_LENGTH)});
         nameInput.setText(room.name);
 
         EditText luxInput = new EditText(this);
-        luxInput.setHint("Целевая освещённость, люкс");
+        luxInput.setHint(R.string.hint_target_lux);
         luxInput.setSingleLine(true);
         luxInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
                 | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        luxInput.setKeyListener(android.text.method.DigitsKeyListener
+                .getInstance("0123456789.,"));
         luxInput.setText(String.format(java.util.Locale.ROOT, "%.0f", room.targetLux));
 
         TextView hint = new TextView(this);
-        hint.setText("Освещённость, которую авто-режим держит с помощью датчика. Обычно 300 лк.");
+        hint.setText(R.string.target_lux_hint);
         hint.setTextSize(12);
         hint.setTextColor(getColor(R.color.text_dark_muted));
 
@@ -217,19 +230,21 @@ public class RoomsActivity extends AppCompatActivity {
         box.addView(luxInput);
         box.addView(hint);
 
-        new AlertDialog.Builder(this)
-                .setTitle("Редактировать комнату")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_edit_room)
                 .setView(box)
-                .setPositiveButton("Сохранить", (dialog, which) -> {
+                .setPositiveButton(R.string.action_save, (dialog, which) -> {
                     String name = nameInput.getText().toString().trim();
                     if (name.isEmpty()) {
-                        Toast.makeText(this, "Введите название комнаты", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.error_room_name_empty,
+                                Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     String rawLux = luxInput.getText().toString().trim().replace(',', '.');
                     if (rawLux.isEmpty()) {
-                        Toast.makeText(this, "Введите целевую освещённость", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.error_target_lux_empty,
+                                Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -237,18 +252,19 @@ public class RoomsActivity extends AppCompatActivity {
                     try {
                         targetLux = Double.parseDouble(rawLux);
                     } catch (NumberFormatException error) {
-                        Toast.makeText(this, "Освещённость должна быть числом", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.error_target_lux_number,
+                                Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    if (targetLux < 0) {
-                        Toast.makeText(this, "Освещённость не может быть отрицательной",
+                    if (targetLux <= 0) {
+                        Toast.makeText(this, R.string.error_target_lux_positive,
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     updateRoom(room, name, targetLux);
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
@@ -257,7 +273,7 @@ public class RoomsActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Сохраняем комнату…");
+        tvStatus.setText(R.string.status_saving_room);
 
         api.updateRoom(room.id, new UpdateRoomRequest(name, targetLux))
                 .enqueue(new Callback<RoomDto>() {
@@ -269,10 +285,10 @@ public class RoomsActivity extends AppCompatActivity {
                         }
                         if (response.isSuccessful() && response.body() != null) {
                             Toast.makeText(RoomsActivity.this,
-                                    "Комната сохранена", Toast.LENGTH_SHORT).show();
+                                    R.string.toast_room_saved, Toast.LENGTH_SHORT).show();
                             loadRooms();
                         } else {
-                            tvStatus.setText(ApiErrors.message(response));
+                            tvStatus.setText(ApiErrors.message(RoomsActivity.this, response));
                         }
                     }
 
@@ -282,17 +298,18 @@ public class RoomsActivity extends AppCompatActivity {
                         if (isFinishing() || isDestroyed()) {
                             return;
                         }
-                        tvStatus.setText(ApiErrors.message(error));
+                        tvStatus.setText(ApiErrors.message(RoomsActivity.this, error));
                     }
                 });
     }
 
     private void showDeleteRoomDialog(RoomDto room) {
-        new AlertDialog.Builder(this)
-                .setTitle("Удалить комнату?")
-                .setMessage("«" + room.name + "» будет удалена. Лампы и датчик освободятся.")
-                .setPositiveButton("Удалить", (dialog, which) -> deleteRoom(room.id))
-                .setNegativeButton("Отмена", null)
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_delete_room_title)
+                .setMessage(getString(R.string.dialog_delete_room_message, room.name))
+                .setPositiveButton(R.string.action_delete,
+                        (dialog, which) -> deleteRoom(room.id))
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
@@ -301,7 +318,7 @@ public class RoomsActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Создаём комнату…");
+        tvStatus.setText(R.string.status_creating_room);
 
         api.createRoom(new CreateRoomRequest(name)).enqueue(new Callback<RoomDto>() {
             @Override
@@ -312,11 +329,11 @@ public class RoomsActivity extends AppCompatActivity {
                 }
                 if (response.isSuccessful() && response.body() != null) {
                     Toast.makeText(RoomsActivity.this,
-                            "Комната «" + response.body().name + "» создана",
+                            getString(R.string.toast_room_created, response.body().name),
                             Toast.LENGTH_SHORT).show();
                     loadRooms();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomsActivity.this, response));
                 }
             }
 
@@ -326,7 +343,7 @@ public class RoomsActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomsActivity.this, error));
             }
         });
     }
@@ -336,7 +353,7 @@ public class RoomsActivity extends AppCompatActivity {
             return;
         }
         actionInProgress = true;
-        tvStatus.setText("Удаляем комнату…");
+        tvStatus.setText(R.string.status_deleting_room);
 
         api.deleteRoom(roomId).enqueue(new Callback<Void>() {
             @Override
@@ -346,10 +363,11 @@ public class RoomsActivity extends AppCompatActivity {
                     return;
                 }
                 if (response.isSuccessful()) {
-                    Toast.makeText(RoomsActivity.this, "Комната удалена", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(RoomsActivity.this,
+                            R.string.toast_room_deleted, Toast.LENGTH_SHORT).show();
                     loadRooms();
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomsActivity.this, response));
                 }
             }
 
@@ -359,7 +377,7 @@ public class RoomsActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomsActivity.this, error));
             }
         });
     }
@@ -384,11 +402,11 @@ public class RoomsActivity extends AppCompatActivity {
 
                 if (response.isSuccessful() && response.body() != null) {
                     adapter.setRooms(response.body());
-                    tvStatus.setText("Комнат: " + response.body().size());
+                    tvStatus.setText(getString(R.string.rooms_count, response.body().size()));
                 } else if (response.code() == 401) {
-                    tvStatus.setText("Неверный API-ключ. Откройте настройки подключения.");
+                    tvStatus.setText(R.string.error_api_key_settings);
                 } else {
-                    tvStatus.setText(ApiErrors.message(response));
+                    tvStatus.setText(ApiErrors.message(RoomsActivity.this, response));
                 }
             }
 
@@ -399,7 +417,7 @@ public class RoomsActivity extends AppCompatActivity {
                     return;
                 }
                 progress.setVisibility(View.GONE);
-                tvStatus.setText(ApiErrors.message(error));
+                tvStatus.setText(ApiErrors.message(RoomsActivity.this, error));
             }
         });
     }
