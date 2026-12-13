@@ -157,6 +157,8 @@
     <string name="period_today">Сегодня</string>
     <string name="period_week">Неделя</string>
     <string name="period_month">Месяц</string>
+    <string name="period_custom">Свой период…</string>
+    <string name="period_pick_title">Период для графика</string>
     <string name="energy_no_data">Нет данных за период</string>
     <string name="energy_error">Не удалось загрузить: %1$s</string>
     <string name="energy_total_wh">Итого: %1$.1f Вт·ч · %2$.2f ₽</string>

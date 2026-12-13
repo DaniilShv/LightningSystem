@@ -60,3 +60,26 @@ def test_health_reports_hardware_runtime() -> None:
     client = TestClient(create_app(settings))
 
     assert client.get("/api/v1/health").json()["runtime"] == "hardware"
+
+
+def test_browser_preflight_allows_api_key(client: TestClient) -> None:
+    # Веб-эмулятор, открытый из файла, шлёт Origin: null и сначала спрашивает разрешение (OPTIONS).
+    response = client.options(
+        "/api/v1/rooms",
+        headers={
+            "Origin": "null",
+            "Access-Control-Request-Method": "PATCH",
+            "Access-Control-Request-Headers": "X-API-Key, Content-Type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "*"
+    assert "x-api-key" in response.headers["access-control-allow-headers"].lower()
+
+
+def test_cors_does_not_bypass_api_key(client: TestClient) -> None:
+    response = client.get("/api/v1/auth/check", headers={"Origin": "null"})
+
+    assert response.status_code == 401
+    assert response.headers["access-control-allow-origin"] == "*"

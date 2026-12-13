@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LightningSystem — симулятор</title>
 <!--
-  Веб-симулятор системы освещения (демо-режим).
+  Веб-симулятор системы освещения. Два режима, переключатель в шапке:
 
-  Сейчас страница работает сама по себе: всё «железо» и логика сервера
-  (лампы, ножки GPIO, датчики, плавные переходы, авто-режим,
-  циркадный режим, учёт энергии) эмулируются прямо в браузере.
-  Правила и формулы те же, что описаны в docs/model.md, поэтому когда появится устройство,
-  блок «Движок» заменяется подключением к device/ по REST API,
-  а отрисовка остаётся прежней.
+  • «Демо» — страница работает сама по себе: всё «железо» и логика сервера
+    (лампы, ножки GPIO, датчики, плавные переходы, авто-режим, циркадный режим,
+    учёт энергии) эмулируются прямо в браузере по формулам из docs/model.md.
+  • «Устройство» — страница показывает настоящее устройство (device/, RUNTIME=virtual).
+    Раз в секунду она спрашивает его по REST (docs/api.md) и рисует ответ,
+    а команды отправляет теми же запросами, что и Android-приложение.
+    Устройство само ничего не присылает: инициатор запросов всегда страница.
 
   Открыть: просто открыть этот файл в браузере.
 -->
@@ -41,7 +42,7 @@ button:hover { border-color: #3b4763; }
 button.on { background: #3a2f12; border-color: var(--accent); color: var(--accent); }
 button.danger.on { background: #3a1515; border-color: var(--err); color: var(--err); }
 button:disabled { opacity: .4; cursor: not-allowed; }
-select, input[type=time], input[type=number] { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+select, input[type=time], input[type=number], input[type=text], input[type=password] { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 input[type=range] { width: 100%; accent-color: var(--accent); }
 small, .muted { color: var(--muted); }
 
@@ -49,6 +50,10 @@ header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding
 header h1 { font-size: 18px; }
 .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 .badge.demo { border-color: #6b5420; color: var(--accent); }
+.badge.ok { border-color: #1f6f33; color: var(--ok); }
+.badge.err { border-color: #7a2626; color: var(--err); }
+.conn { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.conn[hidden] { display: none; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 16px; padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
 @media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr); } }
@@ -172,7 +177,16 @@ header h1 { font-size: 18px; }
 
 <header>
   <h1>💡 LightningSystem — симулятор</h1>
-  <span class="badge demo" title="Данные генерируются в браузере. Позже страница подключится к серверу через WebSocket /ws/state.">Демо-режим · без сервера</span>
+  <div class="seg" id="modeSeg" title="Демо — всё считается в браузере. Устройство — показываем device/ по REST.">
+    <button data-mode="demo">Демо</button>
+    <button data-mode="device">Устройство</button>
+  </div>
+  <form class="conn" id="connForm" hidden>
+    <input type="text" id="connUrl" placeholder="http://localhost:8000" size="22" spellcheck="false">
+    <input type="password" id="connKey" placeholder="API-ключ (X-API-Key)" size="20" autocomplete="off">
+    <button type="submit">Подключиться</button>
+  </form>
+  <span class="badge" id="connBadge"></span>
   <span class="badge" id="boardSummary"></span>
 </header>
 
@@ -180,7 +194,7 @@ header h1 { font-size: 18px; }
   <section class="left">
     <div class="card">
       <div class="plan" id="plan"></div>
-      <div class="plan-hint">Нажмите на комнату, чтобы открыть её пульт. Нажатие на лампу заставляет её мигнуть — так её проще найти.</div>
+      <div class="plan-hint" id="planHint">Нажмите на комнату, чтобы открыть её пульт. Нажатие на лампу заставляет её мигнуть — так её проще найти.</div>
     </div>
     <div class="card" id="panel"></div>
   </section>
@@ -210,7 +224,7 @@ header h1 { font-size: 18px; }
         <div class="circ" id="circ"></div>
         <div class="circ-scale"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
       </div>
-      <div class="row" style="margin-top:12px">
+      <div class="row" style="margin-top:12px" id="fadeRow">
         <label>Плавность</label>
         <input class="grow" type="range" min="0" max="2000" step="100" id="fade">
         <span class="val" id="fadeVal"></span>
@@ -218,7 +232,7 @@ header h1 { font-size: 18px; }
     </div>
 
     <div class="card">
-      <h3>Электроэнергия (с момента запуска)</h3>
+      <h3 id="energyTitle">Электроэнергия (с момента запуска)</h3>
       <div class="kpis">
         <div class="kpi"><small>Сейчас</small><b id="eNow">0 Вт</b></div>
         <div class="kpi"><small>Потрачено</small><b id="eWh">0 Вт·ч</b></div>
@@ -260,13 +274,15 @@ header h1 { font-size: 18px; }
 // =====================================================================
 // Комната — единица управления (docs/model.md): режим, уставка яркости и
 // уставка оттенка живут здесь, а не у лампы. Лампы получают уставку комнаты.
+// В режиме «Устройство» это физические помещения на плане: где висят лампы и датчики.
+// Комнаты-уставки там берутся из GET /rooms, а с планом связываются по id ламп и датчиков.
 const ROOMS = [
   { id: 1, name: "Гостиная", area: "living", target_lux: 300,
-    sensor: { name: "TCS34725", bus: "I2C-1 → мультиплексор TCA9548A (0x70), канал 0, адрес 0x29", window: 1.0 } },
+    sensor: { id: 1, name: "TCS34725", bus: "I2C-1 → мультиплексор TCA9548A (0x70), канал 0, адрес 0x29", window: 1.0 } },
   { id: 2, name: "Кухня", area: "kitchen", target_lux: 400,
-    sensor: { name: "TCS34725", bus: "I2C-1 → мультиплексор TCA9548A (0x70), канал 1, адрес 0x29", window: 0.8 } },
+    sensor: { id: 2, name: "TCS34725", bus: "I2C-1 → мультиплексор TCA9548A (0x70), канал 1, адрес 0x29", window: 0.8 } },
   { id: 3, name: "Спальня", area: "bedroom", target_lux: 200,
-    sensor: { name: "TCS34725", bus: "I2C-1 → мультиплексор TCA9548A (0x70), канал 2, адрес 0x29", window: 0.6 } },
+    sensor: { id: 3, name: "TCS34725", bus: "I2C-1 → мультиплексор TCA9548A (0x70), канал 2, адрес 0x29", window: 0.6 } },
   { id: 4, name: "Прихожая", area: "hall", target_lux: 150, sensor: null },
 ];
 
@@ -320,7 +336,21 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const pad = n => String(n).padStart(2, "0");
 const roomById = id => ROOMS.find(r => r.id === id);
 const lampsOf = room => LAMPS.filter(l => l.room === room.id);
+// Текст от устройства (названия комнат) вставляем в HTML только экранированным
+const esc = v => String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const fmt = (v, d = 0) => v.toLocaleString("ru-RU", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Режим страницы и адрес устройства хранятся в браузере (localStorage), как настройки в приложении.
+// Смена режима перезагружает страницу: так демо-состояние и данные устройства не смешиваются.
+const settings = JSON.parse(localStorage.getItem("lightning-simulator") || "{}");
+const deviceMode = settings.mode === "device";
+const POLL_MS = 1000;           // как часто спрашиваем устройство (его датчики и регулятор живут с тем же шагом)
+const ENERGY_POLL_MS = 10000;   // энергию устройство копит раз в 10 с, чаще спрашивать незачем
+
+function saveSettings(patch) {
+  Object.assign(settings, patch);
+  localStorage.setItem("lightning-simulator", JSON.stringify(settings));
+}
 
 // Цвет белого света заданной температуры (приближение Таннера Хелланда) — только для отрисовки
 function kelvinToRgb(k) {
@@ -411,7 +441,9 @@ function approachValue(actual, target, rate, seconds) {
 function stepFades(now) {
   const seconds = Math.max(0, (now - fadeLast) / 1000);
   fadeLast = now;
-  const ramp = Math.max(1, fadeMs) / 1000;
+  // В режиме «Устройство» плавный переход уже сделало устройство: здесь лишь сглаживаем
+  // картинку между опросами, поэтому весь диапазон проходим за один шаг опроса.
+  const ramp = Math.max(1, deviceMode ? POLL_MS : fadeMs) / 1000;
   const brightnessRate = 100 / ramp;            // 0 → 100 % за fadeMs
   const kelvinRate = (K_MAX - K_MIN) / ramp;    // 2700 → 6500 K за fadeMs
   for (const l of LAMPS) {
@@ -589,6 +621,8 @@ function circadianLoop() {
 const energy = { lastSim: simNow(), tariff: 6.0 };
 // Мощность считается от duty (гамма-коррекция), а не от воспринимаемой яркости (docs/model.md)
 const lampPower = l => l.max_power_w * lampDuty(l);   // как в docs/model.md: реле разомкнуто → 0 Вт
+// Мощность для отрисовки: в демо считаем сами, у устройства берём его power_w
+const lampWatts = l => (deviceMode ? (l.api?.power_w ?? 0) : lampPower(l));
 
 function energyLoop() {
   const t = simNow();
@@ -600,6 +634,264 @@ function energyLoop() {
     roomById(l.room).wh += wh;
   }
   dirty = true;
+}
+
+// =====================================================================
+// Режим «Устройство» — состояние берём у device/ по REST (docs/api.md)
+// =====================================================================
+// Устройство само ничего не присылает: раз в секунду страница спрашивает
+// GET /health, /rooms, /lamps, /sensors и раскладывает ответ в те же объекты,
+// из которых рисует демо (ROOMS, LAMPS). Движок демо в этом режиме не работает.
+const device = {
+  url: settings.url || "http://localhost:8000",
+  key: settings.key || "",
+  status: "idle",          // idle | connecting | ok | offline | auth
+  name: "", runtime: null,
+  speed: 1,                // ускорение часов устройства (узнаём из POST /sim/clock)
+  tzOffset: "+00:00",      // пояс устройства из /health — для запросов /energy
+  rooms: [],               // последний ответ GET /rooms
+  roomsKey: "",            // состав комнат: если поменялся, пульт перестраивается
+  synced: false,           // первый ответ уже получен — дальше сравниваем и пишем в журнал
+  selectedId: null,        // комната устройства, открытая в пульте
+  selectedArea: null,      // помещение плана, у которого нет комнаты на устройстве
+  // Что последним отправили в /sim/daylight. Прочитать это у устройства нельзя, поэтому помним в браузере;
+  // после перезапуска устройства значение может разойтись (устройство вернётся к суточной кривой).
+  daylight: settings.daylight ?? null,
+  faults: {},              // обрывы провода, включённые с этой страницы: {sensor_id: true}
+  energy: null, site: null,
+  polling: false,
+};
+
+class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+function deviceBaseUrl() {
+  const raw = device.url.trim().replace(/\/+$/, "");
+  return /^https?:\/\//i.test(raw) ? raw : "http://" + raw;
+}
+
+// Один запрос к API: ключ в заголовке X-API-Key, текст ошибки — из поля detail
+async function api(method, path, body) {
+  // Ждём ответа не дольше 5 с, как и приложение: иначе выключенное устройство «подвешивает» опрос
+  const options = { method, headers: { "X-API-Key": device.key }, signal: AbortSignal.timeout(5000) };
+  if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  let response;
+  try {
+    response = await fetch(deviceBaseUrl() + "/api/v1" + path, options);
+  } catch (e) {
+    throw new ApiError(0, "нет связи с устройством");
+  }
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401) throw new ApiError(401, "неверный API-ключ");
+    const detail = data && data.detail;
+    // FastAPI кладёт ошибки проверки полей массивом объектов с полем msg
+    throw new ApiError(response.status, Array.isArray(detail) ? detail[0]?.msg : detail || `ошибка ${response.status}`);
+  }
+  return data;
+}
+
+function setDeviceStatus(status, detail = "") {
+  if (status === device.status) return;
+  if (device.status === "ok" && status !== "ok") log(`Связь с устройством потеряна: ${detail}`, "err");
+  if (device.status === "offline" && status === "ok") log("Связь с устройством восстановлена", "ok");
+  device.status = status;
+  if (!panelRoom()) buildPanel();   // в пустом пульте текст зависит от состояния связи
+  dirty = true;
+}
+
+// Часы страницы идут по часам устройства. Время из /health — «настенное» время в поясе
+// устройства: читаем его без пояса, тогда getHours() и прочие покажут именно его.
+function syncDeviceClock(iso) {
+  device.tzOffset = iso.endsWith("Z") ? "+00:00" : iso.slice(-6);
+  const wall = iso.replace(/(Z|[+-]\d\d:\d\d)$/, "").replace(/(\.\d{3})\d+/, "$1");
+  clock.baseSim = new Date(wall).getTime();
+  clock.baseReal = Date.now();
+  clock.speed = device.speed;
+}
+
+async function connectDevice() {
+  setDeviceStatus("connecting");
+  device.synced = false;
+  try {
+    const health = await api("GET", "/health");
+    await api("GET", "/auth/check");
+    device.name = health.name;
+    device.runtime = health.runtime;
+    if (health.runtime === "virtual") {
+      const c = await api("POST", "/sim/clock", {});   // пустое тело ничего не меняет, но сообщает скорость
+      device.speed = c.speed;
+    }
+    syncDeviceClock(health.time);
+    log(`Подключено к устройству «${health.name}» (${health.runtime})`, "ok");
+    setDeviceStatus("ok");
+    await pollDevice();
+    pollEnergy();
+  } catch (e) {
+    setDeviceStatus(e.status === 401 ? "auth" : "offline", e.message);
+    log(`Не удалось подключиться: ${e.message}`, "err");
+  }
+}
+
+async function pollDevice() {
+  if (device.polling || device.status === "idle" || device.status === "auth") return;
+  device.polling = true;
+  try {
+    const [health, rooms, lamps, sensors] = await Promise.all([
+      api("GET", "/health"), api("GET", "/rooms"), api("GET", "/lamps"), api("GET", "/sensors"),
+    ]);
+    syncDeviceClock(health.time);
+    device.name = health.name;
+    if (device.runtime !== health.runtime) {
+      // Устройство включили позже страницы: узнали режим — перестраиваем пульт (ручки /sim/* только у virtual)
+      device.runtime = health.runtime;
+      device.roomsKey = "";
+    }
+    applyDeviceState(rooms, lamps, sensors);
+    setDeviceStatus("ok");
+  } catch (e) {
+    setDeviceStatus(e.status === 401 ? "auth" : "offline", e.message);
+  } finally {
+    device.polling = false;
+    dirty = true;
+  }
+}
+
+// Ответ устройства → объекты отрисовки. Изменения, сделанные не отсюда
+// (например, из приложения или авто-регулятором), пишем в журнал.
+function applyDeviceState(rooms, lamps, sensors) {
+  if (device.synced) logRoomChanges(device.rooms, rooms);
+  device.rooms = rooms;
+  device.synced = true;
+
+  for (const l of LAMPS) {
+    l.api = lamps.find(a => a.id === l.id) || null;
+    // Фактические яркость и оттенок лампы — от устройства; stepFades лишь сглаживает картинку
+    if (l.api) Object.assign(l.target, { brightness: l.api.brightness, temp: l.api.color_temp_k });
+    else Object.assign(l.target, { brightness: 0 });
+  }
+  for (const r of ROOMS) {
+    if (!r.sensor) continue;
+    const s = sensors.find(a => a.id === r.sensor.id);
+    Object.assign(r.sensor, {
+      status: s ? s.status : "offline", lux: s?.lux ?? 0, cct: s?.cct ?? null, roomId: s?.room_id ?? null,
+      fault: !!device.faults[r.sensor.id], override: device.daylight,
+    });
+  }
+
+  const key = JSON.stringify(rooms.map(r => [r.id, r.name, r.sensor?.id, r.lamps.map(l => l.id)]));
+  if (key !== device.roomsKey) {
+    device.roomsKey = key;
+    if (device.selectedId == null && !device.selectedArea) device.selectedId = areaRoom(ROOMS[0])?.id ?? rooms[0]?.id ?? null;
+    if (device.selectedId != null && !rooms.some(r => r.id === device.selectedId)) device.selectedId = rooms[0]?.id ?? null;
+    buildPanel();
+  }
+}
+
+function logRoomChanges(before, after) {
+  const old = new Map(before.map(r => [r.id, r]));
+  for (const r of after) {
+    const p = old.get(r.id);
+    if (!p) { log(`На устройстве появилась комната «${r.name}»`); continue; }
+    if (p.is_on !== r.is_on) log(`${r.name}: свет ${r.is_on ? "включён" : "выключен"}`);
+    if (p.mode !== r.mode) log(`${r.name}: режим яркости «${MODE_NAMES[r.mode]}»`, "auto");
+    if (p.color_mode !== r.color_mode) log(`${r.name}: оттенок — ${CMODE_NAMES[r.color_mode]}`, "auto");
+    if (p.sensor && r.sensor && p.sensor.status !== r.sensor.status) {
+      log(`Датчик «${r.name}» ${r.sensor.status === "online" ? "снова отвечает" : "не отвечает (3 ошибки подряд)"}`,
+        r.sensor.status === "online" ? "ok" : "err");
+    }
+  }
+  for (const p of before) if (!after.some(r => r.id === p.id)) log(`Комната «${p.name}» удалена на устройстве`);
+}
+
+// Энергия за сегодня по часам устройства: [начало суток, сейчас)
+async function pollEnergy() {
+  if (device.status !== "ok") return;
+  const stamp = t => {
+    const d = new Date(t);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${device.tzOffset}`;
+  };
+  const now = simNow() + 1000;   // +1 с: в 00:00:00 начало и конец суток совпали бы (422)
+  const from = stamp(now).slice(0, 11) + "00:00:00" + device.tzOffset;
+  try {
+    device.energy = await api("GET", `/energy?from=${encodeURIComponent(from)}&to=${encodeURIComponent(stamp(now))}&bucket=day`);
+    device.site = await api("GET", "/site");
+  } catch (e) {
+    // Ошибку связи покажет основной опрос
+  }
+  dirty = true;
+}
+
+// Команда устройству, сразу за ней — новый опрос. Ответ команды в состояние не кладём:
+// тогда смену режима или включение увидит сравнение в опросе и запишет в журнал, как и чужие изменения.
+async function sendCommand(text, method, path, body) {
+  try {
+    const result = await api(method, path, body);
+    if (text) log(text);
+    return result;
+  } catch (e) {
+    log(`${text || "Команда"} — ${e.message}`, "err");
+    return null;
+  } finally {
+    pollDevice();
+  }
+}
+
+// Комната устройства, к которой относится помещение плана: по его лампам, иначе по датчику
+function areaRoom(area) {
+  const roomId = lampsOf(area).map(l => l.api?.room_id).find(id => id != null) ?? area.sensor?.roomId;
+  return device.rooms.find(r => r.id === roomId) || null;
+}
+
+// Комната для пульта в виде, который понимает отрисовка (поля как у ROOMS в демо)
+function deviceRoomView() {
+  const a = device.rooms.find(r => r.id === device.selectedId);
+  if (!a) return null;
+  const cfg = a.sensor && ROOMS.find(r => r.sensor?.id === a.sensor.id)?.sensor;
+  return {
+    id: a.id, name: a.name, mode: a.mode, color_mode: a.color_mode,
+    brightness: Math.round(a.brightness), color_temp_k: Math.round(a.color_temp_k), target_lux: Math.round(a.target_lux),
+    sensor: a.sensor ? {
+      id: a.sensor.id, name: cfg?.name ?? "датчик", bus: cfg?.bus ?? "", status: a.sensor.status,
+      lux: a.sensor.lux, cct: a.sensor.cct, fault: !!device.faults[a.sensor.id], override: device.daylight,
+    } : null,
+    lamps: a.lamps.map(x => LAMPS.find(l => l.id === x.id)).filter(Boolean),
+  };
+}
+
+// Действия пульта в режиме «Устройство» — те же запросы, что шлёт приложение
+function deviceAction(act, room, value) {
+  const base = `/rooms/${room.id}`;
+  if (act === "room-on" || act === "room-off") sendCommand("", "POST", base + "/power", { on: act === "room-on" });
+  else if (act === "room-bright") sendCommand(`${room.name}: яркость ${value} %`, "PATCH", base + "/control", { brightness: value });
+  else if (act === "room-temp") sendCommand(`${room.name}: оттенок ${value} K`, "PATCH", base + "/control", { color_temp_k: value });
+  else if (act === "room-mode") sendCommand("", "PATCH", base + "/control", { mode: value });
+  else if (act === "room-cmode") sendCommand("", "PATCH", base + "/control", { color_mode: value });
+  else if (act === "room-target") sendCommand(`${room.name}: цель авто ${value} лк`, "PATCH", base, { target_lux: value });
+  else if (act === "daylight") {
+    device.daylight = value;
+    saveSettings({ daylight: value });
+    sendCommand(value == null ? "Симуляция: свет за окном — суточный цикл" : `Симуляция: свет за окном ${value} лк (все датчики)`,
+      "POST", "/sim/daylight", { lux: value });
+  } else if (act === "fault") {
+    const id = room.sensor.id, fault = !device.faults[id];
+    device.faults[id] = fault;
+    sendCommand(`Симуляция: ${fault ? "оборван" : "починен"} провод датчика «${room.name}»`, "POST", `/sim/sensors/${id}/fault`, { fault });
+  }
+}
+
+async function deviceClockAction(body, text) {
+  const result = await sendCommand(text, "POST", "/sim/clock", body);
+  if (result) {
+    device.speed = result.speed;
+    syncDeviceClock(result.time);
+    pollEnergy();
+  }
 }
 
 // =====================================================================
@@ -638,7 +930,7 @@ function buildPlan() {
     el.innerHTML = `<div class="room-window"></div>
       <div class="room-head"><b>${r.name}</b><span></span></div>
       <div class="room-foot"></div>`;
-    el.addEventListener("click", () => { selected = r; buildPanel(); dirty = true; });
+    el.addEventListener("click", () => { selectArea(r); buildPanel(); dirty = true; });
     for (const l of lampsOf(r)) {
       const pool = document.createElement("div");
       pool.className = "pool";
@@ -647,9 +939,16 @@ function buildPlan() {
       const lamp = document.createElement("div");
       lamp.className = "lamp";
       Object.assign(lamp.style, { left: l.pos[0] + "%", top: l.pos[1] + "%" });
-      lamp.innerHTML = `<div class="bulb" title="${l.name}: мигнуть"></div><span class="lamp-label">${l.name}</span>`;
+      lamp.innerHTML = `<div class="bulb" title="${l.name}${deviceMode ? "" : ": мигнуть"}"></div><span class="lamp-label">${l.name}</span>`;
       lamp.querySelector(".bulb").addEventListener("click", e => {
         e.stopPropagation();
+        if (deviceMode) {
+          // Открываем комнату, к которой лампа привязана на устройстве
+          const room = device.rooms.find(x => x.id === l.api?.room_id);
+          if (room) { device.selectedId = room.id; device.selectedArea = null; } else selectArea(r);
+          buildPanel(); dirty = true;
+          return;
+        }
         selected = r; buildPanel();
         identify(l);   // лампа не единица управления: клик только помогает найти её
       });
@@ -722,12 +1021,63 @@ function buildCircStrip() {
 }
 
 // ---------- Пульт комнаты ----------
+// Комната в пульте: в демо — помещение плана, у устройства — его комната из GET /rooms
+function panelRoom() {
+  return deviceMode ? deviceRoomView() : selected;
+}
+function panelLamps(r) {
+  return deviceMode ? r.lamps : lampsOf(r);
+}
+
+function selectArea(area) {
+  if (!deviceMode) { selected = area; return; }
+  const room = areaRoom(area);
+  device.selectedId = room ? room.id : null;
+  device.selectedArea = room ? null : area;
+}
+
+// Помещение плана выбрано, если его лампы или датчик входят в открытую комнату
+function areaSelected(area) {
+  if (!deviceMode) return area === selected;
+  if (device.selectedArea) return area === device.selectedArea;
+  const room = device.rooms.find(x => x.id === device.selectedId);
+  if (!room) return false;
+  return room.lamps.some(x => lampsOf(area).some(l => l.id === x.id)) || (area.sensor != null && room.sensor?.id === area.sensor.id);
+}
+
+function roomSelectHtml() {
+  if (!deviceMode || device.rooms.length === 0) return "";
+  return `<select data-act="room-select" title="Комнаты на устройстве">
+    ${device.rooms.map(x => `<option value="${x.id}" ${x.id === device.selectedId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+    ${device.selectedId == null ? `<option selected disabled>—</option>` : ""}
+  </select>`;
+}
+
+// Пульт, когда показывать нечего: устройство не подключено, нет комнат или помещение не привязано
+function emptyPanelText() {
+  if (device.status === "offline") return "Нет связи с устройством. Проверьте, что оно запущено (uvicorn в device/), и адрес в шапке страницы.";
+  if (device.status !== "ok") return "Подключитесь к устройству: адрес и API-ключ — в шапке страницы.";
+  if (device.selectedArea) {
+    return `Лампы и датчик помещения «${device.selectedArea.name}» не привязаны ни к одной комнате устройства. ` +
+      `Привяжите их в приложении (экран «Настройка устройств») или выберите другую комнату.`;
+  }
+  return "На устройстве пока нет комнат. Создайте их в приложении и привяжите лампы.";
+}
+
 function buildPanel() {
-  const r = selected, lamps = lampsOf(r);
+  const r = panelRoom();
+  if (!r) {
+    panel.innerHTML = `<div class="panel-head"><h2>Пульт</h2>${roomSelectHtml()}</div><div class="note">${emptyPanelText()}</div>`;
+    return;
+  }
+  const lamps = panelLamps(r);
   const s = r.sensor;
+  // Ручки /sim/* есть только у виртуального устройства (RUNTIME=virtual)
+  const simOk = !deviceMode || device.runtime === "virtual";
   panel.innerHTML = `
     <div class="panel-head">
-      <h2>${r.name}</h2>
+      <h2>${esc(r.name)}</h2>
+      ${roomSelectHtml()}
       <span class="muted">${lamps.length} ${plural(lamps.length, "светильник", "светильника", "светильников")} · ${s ? "датчик " + s.name : "без датчика"}</span>
     </div>
     <div class="grid2">
@@ -757,15 +1107,16 @@ function buildPanel() {
         ${s ? `
           <div class="row"><label>Сейчас</label><b class="val" style="text-align:left" data-v="lux"></b><span class="status" data-v="sstatus"></span></div>
           <div class="note">${s.name} · ${s.bus}. Видит весь свет в комнате: дневной и от самих ламп.</div>
-          <div class="row" style="margin-top:12px"><label>Свет за окном</label><input class="grow" type="range" min="0" max="1000" step="10" data-act="lux"><span class="val" data-v="lux-ovr"></span></div>
+          ${simOk ? `
+          <div class="row" style="margin-top:12px"><label>${deviceMode ? "За окном (все датчики)" : "Свет за окном"}</label><input class="grow" type="range" min="0" max="1000" step="10" data-act="lux"><span class="val" data-v="lux-ovr"></span></div>
           <div class="row">
             <label></label>
             <label style="min-width:0;color:var(--text)"><input type="checkbox" data-act="lux-auto"> Суточный цикл</label>
             <span class="grow"></span>
             <button class="danger" data-act="fault">✂ Оборвать провод</button>
-          </div>
+          </div>` : `<div class="note">Свет за окном и обрыв провода доступны только у виртуального устройства.</div>`}
           <div class="note" data-v="auto-note"></div>`
-        : `<div class="note">В этой комнате нет датчика, поэтому авто-режим недоступен (сервер ответил бы 409 «в комнате нет датчика»).</div>`}
+        : `<div class="note">В этой комнате нет датчика, поэтому авто-режим недоступен (сервер отвечает 409 «в комнате нет датчика»).</div>`}
       </div>
     </div>
     <h3>Светильники</h3>
@@ -778,7 +1129,7 @@ function buildPanel() {
           </div>
           <div class="lr-ctl"><span class="val" data-v="fact"></span></div>
           <div class="lr-modes">
-            <button data-act="identify">Мигнуть</button>
+            ${deviceMode ? "" : `<button data-act="identify">Мигнуть</button>`}
           </div>
           <div class="pins" data-v="pins"></div>
         </div>`).join("")}
@@ -794,20 +1145,30 @@ function plural(n, one, few, many) {
 function setVal(el, v) { if (el && document.activeElement !== el) el.value = v; }
 function setChecked(el, v) { if (el) el.checked = v; }
 
+// Ползунок с подписью. Пока ползунок в руках (в фокусе), его не трогаем: в режиме «Устройство»
+// иначе опрос раз в секунду возвращал бы его к старому значению прямо под пальцем.
+function setRange(input, label, value, text) {
+  if (!input || document.activeElement === input) {
+    if (!deviceMode && label) label.textContent = text;
+    return;
+  }
+  input.value = value;
+  if (label) label.textContent = text;
+}
+
 function updatePanel() {
-  const r = selected, lamps = lampsOf(r), q = s => panel.querySelector(s);
+  const r = panelRoom();
+  if (!r) return;
+  const lamps = panelLamps(r), q = s => panel.querySelector(s);
   // Ползунки комнаты показывают уставки, а лампа во время плавного перехода
   // ещё догоняет их — поэтому у каждой лампы ниже выводятся фактические значения.
-  setVal(q('[data-act="room-bright"]'), r.brightness);
-  if (q('[data-v="room-bright"]')) q('[data-v="room-bright"]').textContent = r.brightness + " %";
-  setVal(q('[data-act="room-temp"]'), r.color_temp_k);
-  if (q('[data-v="room-temp"]')) q('[data-v="room-temp"]').textContent = r.color_temp_k + " K";
+  setRange(q('[data-act="room-bright"]'), q('[data-v="room-bright"]'), r.brightness, r.brightness + " %");
+  setRange(q('[data-act="room-temp"]'), q('[data-v="room-temp"]'), r.color_temp_k, r.color_temp_k + " K");
 
   panel.querySelectorAll('[data-seg="room-mode"] button').forEach(b => b.classList.toggle("on", b.dataset.mode === r.mode));
   panel.querySelectorAll('[data-seg="room-cmode"] button').forEach(b => b.classList.toggle("on", b.dataset.mode === r.color_mode));
 
-  setVal(q('[data-act="room-target"]'), r.target_lux);
-  if (q('[data-v="room-target"]')) q('[data-v="room-target"]').textContent = r.target_lux + " лк";
+  setRange(q('[data-act="room-target"]'), q('[data-v="room-target"]'), r.target_lux, r.target_lux + " лк");
 
   const s = r.sensor;
   if (s) {
@@ -815,11 +1176,14 @@ function updatePanel() {
     const st = q('[data-v="sstatus"]');
     st.className = "status" + (s.status === "online" ? "" : " err");
     st.innerHTML = `<i></i>${s.status === "online" ? "онлайн" : "оффлайн"}`;
-    setVal(q('[data-act="lux"]'), Math.round(s.override ?? outdoorLux(simHours())));
-    q('[data-v="lux-ovr"]').textContent = s.override != null ? s.override + " лк" : "авто";
+    setRange(q('[data-act="lux"]'), q('[data-v="lux-ovr"]'), Math.round(s.override ?? outdoorLux(simHours())),
+      s.override != null ? s.override + " лк" : "авто");
     setChecked(q('[data-act="lux-auto"]'), s.override == null);
-    q('[data-act="fault"]').classList.toggle("on", s.fault);
-    q('[data-act="fault"]').textContent = s.fault ? "🔌 Починить провод" : "✂ Оборвать провод";
+    const fault = q('[data-act="fault"]');
+    if (fault) {
+      fault.classList.toggle("on", s.fault);
+      fault.textContent = s.fault ? "🔌 Починить провод" : "✂ Оборвать провод";
+    }
     q('[data-v="auto-note"]').innerHTML = r.mode !== "auto" ? "Комната в ручном режиме — авто-регулятор выключен."
       : s.status !== "online" ? `<span class="warn">Датчик не отвечает — комната переключится в ручной режим.</span>`
       : `Авто-режим: цель ${r.target_lux} лк, сейчас ${fmt(s.lux)} лк, уставка яркости ${r.brightness} %.`;
@@ -828,10 +1192,11 @@ function updatePanel() {
   for (const l of lamps) {
     const row = q(`.lamp-row[data-lamp="${l.id}"]`);
     if (!row) continue;
-    const st = l.state;
+    // Фактические значения: у устройства — из его ответа, в демо — из движка
+    const st = deviceMode && l.api ? { brightness: l.api.brightness, temp: l.api.color_temp_k } : l.state;
     const fact = row.querySelector('[data-v="fact"]');
     if (fact) fact.textContent = st.brightness > 0
-      ? `${st.brightness} % · ${st.temp} K`
+      ? `${Math.round(st.brightness)} % · ${Math.round(st.temp)} K`
       : "выключен";
   }
 }
@@ -839,7 +1204,7 @@ function updatePanel() {
 // Обновления каждый кадр: свечение ламп, ножки, комнаты
 function renderFrame() {
   const h = simHours();
-  const out = outdoorLux(h);
+  const out = deviceMode && device.daylight != null ? device.daylight : outdoorLux(h);
   for (const r of ROOMS) {
     const u = ui.rooms[r.id];
     const day = clamp(out * (r.sensor ? r.sensor.window : .3) / 900, 0, 1);
@@ -847,7 +1212,7 @@ function renderFrame() {
     u.el.style.backgroundColor = `rgb(${base})`;
     const sky = out <= 0 ? [20, 30, 60] : out < 60 ? [240, 140, 80] : [140, 200, 255];
     u.win.style.backgroundColor = `rgb(${sky})`;
-    u.el.classList.toggle("sel", r === selected);
+    u.el.classList.toggle("sel", areaSelected(r));
   }
   for (const l of LAMPS) {
     const { vis, k } = lampLook(l);
@@ -868,14 +1233,15 @@ function renderFrame() {
       ? (OWNERS[hoverPin.bcm].role === "relay" ? ` · сейчас: ${pinDuty(OWNERS[hoverPin.bcm]) ? "ON" : "OFF"}` : ` · duty ${pinDuty(OWNERS[hoverPin.bcm]).toFixed(2)}`)
       : "");
   }
-  // живые значения ножек в пульте
-  for (const l of lampsOf(selected)) {
+  // живые значения ножек в пульте (у устройства — посчитаны по формулам docs/model.md из его яркости и оттенка)
+  const room = panelRoom();
+  for (const l of room ? panelLamps(room) : []) {
     const row = panel.querySelector(`.lamp-row[data-lamp="${l.id}"]`);
     if (!row) continue;
     row.querySelector('[data-v="pins"]').innerHTML = Object.entries(l.pins).map(([role, pin]) => {
       const v = role === "relay" ? (l.duty.relay ? "ON" : "OFF") : l.duty[role].toFixed(2);
       return `GPIO${pin} ${ROLE_NAMES[role]}: <b>${v}</b>`;
-    }).join(" · ") + ` · ${fmt(lampPower(l), 1)} Вт`;
+    }).join(" · ") + ` · ${fmt(lampWatts(l), 1)} Вт`;
     const { vis, k } = lampLook(l);
     const c = kelvinToRgb(k);
     row.querySelector('[data-v="dot"]').style.background = `rgb(${c.map(v => Math.round(40 + (v - 40) * vis))})`;
@@ -896,25 +1262,52 @@ function renderState() {
 
   for (const r of ROOMS) {
     const lamps = lampsOf(r), on = lamps.filter(l => l.state.brightness > 0).length;
-    const w = lamps.reduce((a, l) => a + lampPower(l), 0);
+    const w = lamps.reduce((a, l) => a + lampWatts(l), 0);
     const u = ui.rooms[r.id];
     u.head.textContent = `💡 ${on}/${lamps.length} · ${fmt(w, 1)} Вт`;
-    const mode = `${MODE_NAMES[r.mode]} · ${r.brightness} %`;
+    let mode = `${MODE_NAMES[r.mode]} · ${r.brightness} %`;
+    if (deviceMode && !device.synced) { u.foot.textContent = "нет данных от устройства"; continue; }
+    if (deviceMode) {
+      const room = areaRoom(r);
+      mode = room ? `${room.name}: ${MODE_NAMES[room.mode]} · ${Math.round(room.brightness)} %` : "не привязано к комнате";
+    }
     const sens = !r.sensor ? "без датчика" : r.sensor.status === "online" ? `☀ ${fmt(r.sensor.lux)} лк` : "⚠ датчик не отвечает";
     u.foot.textContent = `${sens} · ${mode}`;
   }
 
-  const totalW = LAMPS.reduce((a, l) => a + lampPower(l), 0);
-  const totalWh = ROOMS.reduce((a, r) => a + r.wh, 0);
+  const totalW = LAMPS.reduce((a, l) => a + lampWatts(l), 0);
   $("#eNow").textContent = fmt(totalW, 1) + " Вт";
+  // Строки энергии по комнатам: в демо считаем сами, у устройства — его отчёт GET /energy за сегодня
+  let totalWh, cost, rows;
+  if (deviceMode) {
+    const e = device.energy;
+    totalWh = e ? e.total_kwh * 1000 : 0;
+    cost = e ? e.total_cost_rub : 0;
+    rows = e ? e.by_room.map(x => ({ name: x.name, wh: x.energy_wh })) : [];
+  } else {
+    totalWh = ROOMS.reduce((a, r) => a + r.wh, 0);
+    cost = totalWh / 1000 * energy.tariff;
+    rows = ROOMS.map(r => ({ name: r.name, wh: r.wh }));
+  }
   $("#eWh").textContent = totalWh < 1000 ? fmt(totalWh, 1) + " Вт·ч" : fmt(totalWh / 1000, 2) + " кВт·ч";
-  $("#eRub").textContent = fmt(totalWh / 1000 * energy.tariff, 2) + " ₽";
-  const maxWh = Math.max(...ROOMS.map(r => r.wh), 1e-9);
-  $("#eRooms").innerHTML = ROOMS.map(r => `
-    <div class="erow"><span>${r.name}</span><div class="ebar"><div style="width:${r.wh / maxWh * 100}%"></div></div>
-    <span class="val">${r.wh < 1000 ? fmt(r.wh, 1) + " Вт·ч" : fmt(r.wh / 1000, 2) + " кВт·ч"}</span></div>`).join("");
+  $("#eRub").textContent = fmt(cost, 2) + " ₽";
+  const maxWh = Math.max(...rows.map(x => x.wh), 1e-9);
+  $("#eRooms").innerHTML = rows.map(x => `
+    <div class="erow"><span>${esc(x.name)}</span><div class="ebar"><div style="width:${x.wh / maxWh * 100}%"></div></div>
+    <span class="val">${x.wh < 1000 ? fmt(x.wh, 1) + " Вт·ч" : fmt(x.wh / 1000, 2) + " кВт·ч"}</span></div>`).join("")
+    || `<div class="note">Пока нет данных за сегодня.</div>`;
+  if (deviceMode && device.site) setVal($("#tariff"), device.site.tariff_rub_per_kwh);
 
-  $("#log").innerHTML = events.map(e => `<div><time>${e.t}</time><span class="${e.kind}">${e.text}</span></div>`).join("")
+  const badge = $("#connBadge");
+  if (!deviceMode) { badge.className = "badge demo"; badge.textContent = "Демо-режим · без сервера"; }
+  else {
+    const text = { idle: "не подключено", connecting: "подключаемся…", ok: `подключено · ${device.name} (${device.runtime})`,
+      offline: "нет связи с устройством", auth: "неверный API-ключ" }[device.status];
+    badge.className = "badge " + (device.status === "ok" ? "ok" : device.status === "connecting" || device.status === "idle" ? "" : "err");
+    badge.textContent = "Устройство · " + text;
+  }
+
+  $("#log").innerHTML = events.map(e => `<div><time>${e.t}</time><span class="${e.kind}">${esc(e.text)}</span></div>`).join("")
     || `<div><time></time><span class="muted">Пока тихо.</span></div>`;
 
   updatePanel();
@@ -923,8 +1316,17 @@ function renderState() {
 // =====================================================================
 // Обработчики пульта
 // =====================================================================
+// Подписи ползунков, пока их тянут: в режиме «Устройство» значение уходит на устройство только при отпускании
+const RANGE_LABELS = { "room-bright": [" %", "room-bright"], "room-temp": [" K", "room-temp"], "room-target": [" лк", "room-target"], lux: [" лк", "lux-ovr"] };
+
 panel.addEventListener("input", e => {
-  const el = e.target, act = el.dataset.act, r = selected;
+  const el = e.target, act = el.dataset.act, r = panelRoom();
+  if (!r) return;
+  if (deviceMode) {
+    const label = RANGE_LABELS[act] && panel.querySelector(`[data-v="${RANGE_LABELS[act][1]}"]`);
+    if (label) label.textContent = el.value + RANGE_LABELS[act][0];
+    return;
+  }
   if (act === "room-bright") setRoomBrightness(r, +el.value);
   else if (act === "room-temp") setRoomTemp(r, +el.value);
   else if (act === "room-target") { r.target_lux = +el.value; dirty = true; }
@@ -932,14 +1334,28 @@ panel.addEventListener("input", e => {
 });
 
 panel.addEventListener("change", e => {
-  const el = e.target, act = el.dataset.act, r = selected;
+  const el = e.target, act = el.dataset.act, r = panelRoom();
+  if (deviceMode) {
+    if (act === "room-select") { device.selectedId = +el.value; device.selectedArea = null; buildPanel(); dirty = true; return; }
+    if (!r) return;
+    if (act === "lux-auto") deviceAction("daylight", r, el.checked ? null : Math.round(outdoorLux(simHours())));
+    else if (act === "lux") deviceAction("daylight", r, +el.value);
+    else if (RANGE_LABELS[act]) deviceAction(act, r, +el.value);
+    el.blur();   // ползунок отпущен — дальше его снова двигают ответы устройства
+    return;
+  }
   if (act === "lux-auto") { r.sensor.override = el.checked ? null : Math.round(outdoorLux(simHours())); dirty = true; }
 });
 
 panel.addEventListener("click", e => {
   const el = e.target.closest("button");
   if (!el) return;
-  const act = el.dataset.act, r = selected;
+  const act = el.dataset.act, r = panelRoom();
+  if (!r) return;
+  if (deviceMode) {
+    deviceAction(act, r, el.dataset.mode);
+    return;
+  }
   const row = el.closest(".lamp-row"), l = row && LAMPS.find(x => x.id === +row.dataset.lamp);
   if (act === "room-on") setRoomPower(r, true);
   else if (act === "room-off") setRoomPower(r, false);
@@ -951,11 +1367,18 @@ panel.addEventListener("click", e => {
 
 $("#speedSeg").addEventListener("click", e => {
   const b = e.target.closest("button");
-  if (b) { setSpeed(+b.dataset.speed); log(`Скорость времени ×${b.dataset.speed}`); }
+  if (!b) return;
+  if (deviceMode) { deviceClockAction({ speed: +b.dataset.speed }, `Скорость времени устройства ×${b.dataset.speed}`); return; }
+  setSpeed(+b.dataset.speed); log(`Скорость времени ×${b.dataset.speed}`);
 });
 $("#todBtns").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
+  if (deviceMode) {
+    if (b.dataset.tod === "now") deviceClockAction({ reset: true }, "Время устройства: текущее");
+    else deviceClockAction({ time: b.dataset.tod.padStart(5, "0") }, `Время устройства перемотано на ${b.dataset.tod.padStart(5, "0")}`);
+    return;
+  }
   if (b.dataset.tod === "now") { clock.baseSim = Date.now(); clock.baseReal = Date.now(); clock.speed = 1; energy.lastSim = simNow(); log("Время: текущее"); }
   else { const [hh, mm] = b.dataset.tod.split(":").map(Number); setTimeOfDay(hh, mm); log(`Время перемотано на ${pad(hh)}:${pad(mm)}`); }
   runLoops();
@@ -965,7 +1388,38 @@ fade.value = fadeMs;
 fade.addEventListener("input", () => { fadeMs = +fade.value; dirty = true; });
 const tariff = $("#tariff");
 tariff.value = energy.tariff;
-tariff.addEventListener("input", () => { energy.tariff = Math.max(0, +tariff.value || 0); dirty = true; });
+tariff.addEventListener("input", () => {
+  if (deviceMode) return;   // у устройства тариф сохраняем по change — одним запросом
+  energy.tariff = Math.max(0, +tariff.value || 0); dirty = true;
+});
+tariff.addEventListener("change", async () => {
+  if (!deviceMode) return;
+  const value = Math.max(0, +tariff.value || 0);
+  device.site = await sendCommand(`Тариф: ${value} ₽ за кВт·ч`, "PATCH", "/site", { tariff_rub_per_kwh: value }) || device.site;
+  tariff.blur();
+  pollEnergy();
+});
+
+// Переключатель режимов и подключение к устройству
+document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === (deviceMode ? "device" : "demo")));
+$("#modeSeg").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || b.dataset.mode === (deviceMode ? "device" : "demo")) return;
+  saveSettings({ mode: b.dataset.mode });
+  location.reload();
+});
+const connForm = $("#connForm");
+connForm.hidden = !deviceMode;
+$("#connUrl").value = device.url;
+$("#connKey").value = device.key;
+connForm.addEventListener("submit", e => {
+  e.preventDefault();
+  device.url = $("#connUrl").value.trim() || "http://localhost:8000";
+  device.key = $("#connKey").value.trim();
+  // Ключ хранится в браузере обычным текстом, как в приложении: это учебный стенд, в журнал он не попадает
+  saveSettings({ url: device.url, key: device.key });
+  connectDevice();
+});
 
 // =====================================================================
 // Запуск
@@ -976,15 +1430,28 @@ buildPlan();
 buildBoard();
 buildCircStrip();
 buildPanel();
-for (const r of ROOMS) applyRoom(r);
-runLoops();
-log(`Симулятор запущен: ${ROOMS.length} комнаты, ${LAMPS.length} светильников, ${ROOMS.filter(r => r.sensor).length} датчика`);
-
-setInterval(sensorLoop, 1000);
-setInterval(autoLoop, 1000);
-setInterval(circadianLoop, 500);
-setInterval(energyLoop, 1000);
 setInterval(() => { dirty = true; }, 1000);   // часы
+
+if (deviceMode) {
+  // Движок демо не запускаем: лампы, датчики и энергия приходят от устройства
+  $("#fadeRow").hidden = true;
+  $("#planHint").textContent = "Нажмите на помещение или лампу, чтобы открыть пульт комнаты устройства, к которой они привязаны.";
+  $("#energyTitle").textContent = "Электроэнергия (сегодня, по данным устройства)";
+  for (const l of LAMPS) Object.assign(l.target, { brightness: 0 });
+  log("Режим «Устройство»: страница показывает device/ по REST");
+  connectDevice();
+  setInterval(pollDevice, POLL_MS);
+  setInterval(pollEnergy, ENERGY_POLL_MS);
+} else {
+  for (const r of ROOMS) applyRoom(r);
+  runLoops();
+  log(`Симулятор запущен: ${ROOMS.length} комнаты, ${LAMPS.length} светильников, ${ROOMS.filter(r => r.sensor).length} датчика`);
+
+  setInterval(sensorLoop, 1000);
+  setInterval(autoLoop, 1000);
+  setInterval(circadianLoop, 500);
+  setInterval(energyLoop, 1000);
+}
 
 (function frame(now) {
   stepFades(now);
