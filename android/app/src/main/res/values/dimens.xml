@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_padding">24dp</dimen>
+    <dimen name="logo_size">220dp</dimen>
+    <dimen name="logo_mark_size">54dp</dimen>
+    <dimen name="logo_text_size">26sp</dimen>
+    <dimen name="main_button_width">220dp</dimen>
+    <dimen name="menu_button_width">260dp</dimen>
+    <dimen name="main_button_top_margin">48dp</dimen>
+</resources>

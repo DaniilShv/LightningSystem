@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    tools:context=".MenuActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="@dimen/screen_padding">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/title_main_menu"
+            android:textColor="@color/text_on_violet"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRooms"
+            style="@style/Widget.App.Button.White"
+            android:layout_width="@dimen/menu_button_width"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:text="@string/menu_rooms" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTariff"
+            style="@style/Widget.App.Button.White"
+            android:layout_width="@dimen/menu_button_width"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/menu_tariff" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBack"
+            style="@style/Widget.App.Button.White"
+            android:layout_width="@dimen/menu_button_width"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/action_back" />
+
+    </LinearLayout>
+</ScrollView>
