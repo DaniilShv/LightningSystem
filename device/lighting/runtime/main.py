@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from lighting import __version__, api
 from lighting.api import sim
@@ -178,6 +179,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         clock=clock, name=settings.device_name, version=__version__, runtime=settings.runtime
     )
     register_error_handlers(app)
+    # Веб-эмулятор открывается из файла или с другого адреса, и без CORS браузер не отдаст ему ответы.
+    # Пускаем любую страницу: доступ всё равно закрыт X-API-Key, а куки устройство не использует.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["X-API-Key", "Content-Type"],
+    )
     app.include_router(api.router)
     # /sim/* — ручки виртуального железа, в режиме hardware их нет вовсе.
     if settings.runtime == "virtual":
