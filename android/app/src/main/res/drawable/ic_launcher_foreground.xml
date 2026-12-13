@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Иконка приложения: жёлтое кольцо и белая лампа на фиолетовом фоне,
+     как на логотипе главного экрана. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Кольцо. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,25 A29,29 0 0,1 54,83 A29,29 0 0,1 54,25 Z"
+        android:strokeColor="#FFF2B300"
+        android:strokeWidth="4.5" />
+
+    <!-- Колба лампы. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,34.5 A14.5,14.5 0 0,1 54,63.5 A14.5,14.5 0 0,1 54,34.5 Z" />
+
+    <!-- Цоколь. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M49,61.5 L59,61.5 A2,2 0 0,1 61,63.5 L61,69.3 A2,2 0 0,1 59,71.3 L49,71.3 A2,2 0 0,1 47,69.3 L47,63.5 A2,2 0 0,1 49,61.5 Z" />
+
+    <!-- Прорези на цоколе: тот же фиолетовый, что и фон. -->
+    <path
+        android:pathData="M49.5,64.8 L58.5,64.8 M49.5,67.8 L58.5,67.8"
+        android:strokeColor="#FF946C9D"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.2" />
+</vector>
